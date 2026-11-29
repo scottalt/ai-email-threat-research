@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { BlindCodingPanel } from '@/components/BlindCodingPanel';
 
 interface ResearchStats {
   totalAnswers: number;
@@ -116,6 +117,8 @@ export default function AdminResearch() {
           [ ALL FLAGS ]
         </Link>
       </div>
+
+      <BlindCodingPanel />
     </div>
   );
 }
