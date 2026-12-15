@@ -6,7 +6,7 @@ on:
 jobs:
   e2e:
     if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment != 'Production'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -20,21 +20,58 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Player loading and card verification both require Preview Redis.
+      # Check a read-only route before creating accounts or retrying UI tests.
+      - name: Wait for the Redis-backed Preview leaderboard
+        env:
+          BASE_URL: ${{ github.event.deployment_status.target_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { setTimeout as delay } from 'node:timers/promises';
+          const url = new URL('/api/leaderboard', process.env.BASE_URL);
+          const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            let response;
+            try {
+              response = await fetch(url, {
+                headers: secret ? { 'x-vercel-protection-bypass': secret } : {},
+                redirect: 'manual',
+                signal: AbortSignal.timeout(10000),
+              });
+            } catch (error) {
+              console.warn(error.name);
+            }
+            if (response?.ok && Array.isArray(await response.json().catch(() => null))) break;
+            const status = response?.status ?? 'network failure';
+            console.warn(`Preview /api/leaderboard attempt ${attempt}/5: ${status}`);
+            if ([401, 403].includes(status) || (status >= 300 && status < 400)) {
+              throw new Error('Check Vercel Preview protection and automation bypass.');
+            }
+            if (attempt === 5) {
+              throw new Error('Preview leaderboard unavailable. Check Preview Redis and Vercel function logs.');
+            }
+            await delay(15000);
+          }
+          NODE
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
       - name: Run E2E tests
-        run: npx playwright test
+        run: npx playwright test --reporter=list,junit
         env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/results.xml
           BASE_URL: ${{ github.event.deployment_status.target_url }}
           TEST_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
           TEST_SUPABASE_SERVICE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
       - name: Upload test results
-        if: always()
+        if: failure() && hashFiles('test-results/results.xml') != ''
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: playwright-report/
+          # Avoid publishing traces containing session cookies and request headers.
+          path: test-results/results.xml
           retention-days: 7
