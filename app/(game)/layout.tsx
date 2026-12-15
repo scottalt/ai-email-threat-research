@@ -60,8 +60,7 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
           <SigintProvider>
           <AnnouncementBanner />
           <NavVisibilityProvider>
-            <NavBar />
-            {children}
+            <NavBar>{children}</NavBar>
             <footer className="py-6 pb-24 lg:pb-6 text-center space-y-2">
               <Link
                 href="/intel/player"

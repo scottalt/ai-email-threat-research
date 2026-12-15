@@ -6,6 +6,8 @@ import { getRankFromLevel } from '@/lib/rank';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/usePlayer';
 import { useNavVisibility } from '@/lib/NavVisibilityContext';
+import { Hardware, Icon, Workstation } from './Workstation';
+import { MenuSlot } from './NavBar';
 import { AuthFlow } from './AuthFlow';
 import { LevelMeter } from './LevelMeter';
 import { playBootTick } from '@/lib/sounds';
@@ -380,7 +382,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
   // Scroll inline onboarding block into view when it mounts
   useEffect(() => {
     if (inlineAuthRef.current) {
-      inlineAuthRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      inlineAuthRef.current.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
     }
   }, [showInlineAuth, signedIn]);
 
@@ -475,7 +477,10 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
   const [questExpanded, setQuestExpanded] = useState(false);
 
   return (
-    <div className={`w-full px-4 pb-safe flex flex-col gap-6 ${showButton ? 'max-w-xl' : 'max-w-md'}`}>
+    <Workstation screen="terminal" title="Analyst terminal" actions={<MenuSlot />}
+      prompt={!showButton ? 'Booting' : !signedIn ? 'Awaiting sign-in' : needsCallsign ? 'Set callsign' : 'Select a mode'}
+      info={profile?.displayName ? 'Operator ' + profile.displayName : 'Mail system online'}>
+      <div className="screen">
       {/* Terminal boot animation — fades out after loading */}
       {!bootHidden && (
         <div
@@ -539,40 +544,32 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
       )}
 
       {showButton && (
-        <div className="anim-fade-in-up space-y-4">
+        <div className={signedIn && profile?.displayName ? 'console-home' : 'console-entry'}>
           {/* Player Profile Card — only shown for signed-in users with a display name */}
           {!playerLoading && signedIn && profile?.displayName && (
-            <div className="anim-fade-in-up">
-              <div className="term-border bg-[var(--c-bg)]">
-                {/* Player header — two rows for clean layout */}
-              <div className="border-b border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] px-4 py-2">
-                <div className="flex items-center justify-between mb-1">
-                  <Link href="/profile" className="text-[var(--c-primary)] text-base font-mono font-bold tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_6%,transparent)] transition-colors truncate max-w-[60%]">
-                    <RainbowName name={profile.displayName} />
-                  </Link>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {profile.featuredBadge && (() => {
-                      const badge = ACHIEVEMENTS.find(a => a.id === profile.featuredBadge);
-                      if (!badge) return null;
-                      const color = RARITY_COLORS[badge.rarity];
-                      return <span style={{ color }}>{badge.icon}</span>;
-                    })()}
-                    <button onClick={async () => { await signOut(); }} className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)]">SIGN OUT</button>
-                  </div>
+            <div className="top">
+              <div className="row">
+                <h1>Welcome, <Link href="/profile"><RainbowName name={profile.displayName} /></Link></h1>
+                <span><Icon name="user" />Level {profile.level}</span>
+              </div>
+              <div className="profile-line">
+                <div className="flex items-center gap-2 shrink-0">
+                  {profile.featuredBadge && (() => {
+                    const badge = ACHIEVEMENTS.find(a => a.id === profile.featuredBadge);
+                    if (!badge) return null;
+                    const color = RARITY_COLORS[badge.rarity];
+                    return <span style={{ color }}>{badge.icon}</span>;
+                  })()}
+                  <button onClick={async () => { await signOut(); }} className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)]">SIGN OUT</button>
                 </div>
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[var(--c-secondary)]">
-                    ★ {profile.achievements?.length ?? 0}/{ACHIEVEMENTS.length} BADGES
-                  </span>
-                  {profile.researchGraduated && (
-                    <span className="text-[var(--c-accent)]">RANKED UNLOCKED</span>
-                  )}
-                </div>
+                <span className="text-[var(--c-secondary)]">
+                  ★ {profile.achievements?.length ?? 0}/{ACHIEVEMENTS.length} BADGES
+                </span>
+                {profile.researchGraduated && (
+                  <span className="text-[var(--c-accent)]">RANKED UNLOCKED</span>
+                )}
               </div>
-              <div className="px-4 py-2">
-                <LevelMeter xp={profile.xp} level={profile.level} />
-              </div>
-              </div>
+              <LevelMeter xp={profile.xp} level={profile.level} />
             </div>
           )}
 
@@ -589,7 +586,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                     <div className="text-[#ffaa00] text-sm font-mono font-bold tracking-widest">XP_LOCKED — {cooldownCapType} CAP REACHED</div>
                     <div className="text-[#ffaa00] text-lg font-mono font-black mt-0.5">RESETS IN {cooldownTimer}</div>
                   </div>
-                  <span className="text-[#664400] text-xs font-mono shrink-0 hidden lg:block">RESEARCH<br />UNAFFECTED</span>
+                  <span className="text-[#ffca75] text-xs font-mono shrink-0 hidden lg:block">RESEARCH<br />UNAFFECTED</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-3">
@@ -597,19 +594,26 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   <span className="text-[#ffaa00] text-sm font-mono font-bold tracking-wider">{cooldownLabel}</span>
                 </div>
               )}
-              {atCap && <div className="text-[#664400] text-xs font-mono mt-1.5 lg:hidden">Research mode unaffected</div>}
+              {atCap && <div className="text-[#ffca75] text-xs font-mono mt-1.5 lg:hidden">Research mode unaffected</div>}
             </div>
           )}
 
           {/* Inline auth flow — sign-in */}
           {!signedIn && !needsCallsign && (
             <>
-              <button
-                onClick={() => setShowInlineAuth(true)}
-                className="w-full py-3 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_6%,transparent)]"
-              >
-                [ LOG IN / SIGN UP TO PLAY ]
-              </button>
+              <div className="terminalhero">
+                <div>
+                  <h1>Analyst terminal</h1>
+                  <p>Sign in with an email code to play Research Mode.</p>
+                  <button
+                    onClick={() => setShowInlineAuth(true)}
+                    className="primary"
+                  >
+                    [ LOG IN / SIGN UP TO PLAY ]
+                  </button>
+                </div>
+                <div className="art"><Hardware part="monitor" /></div>
+              </div>
               {showInlineAuth && (
                 <div ref={inlineAuthRef} className="anim-slide-down term-border bg-[var(--c-bg)] border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)]">
                   <div className="px-3 py-3 space-y-3">
@@ -653,7 +657,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   />
                   <div ref={backgroundRef} className="space-y-1.5 pt-1">
                     <div className="text-[var(--c-secondary)] text-sm font-mono tracking-wider">BACKGROUND <span className="text-[var(--c-accent)]">*REQUIRED</span></div>
-                    <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed opacity-70">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
+                    <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {BACKGROUND_OPTIONS.map((opt) => (
                         <button
@@ -671,7 +675,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                       ))}
                     </div>
                   </div>
-                  {callsignError && <div className="text-[#ff3333] text-sm font-mono">{callsignError}</div>}
+                  {callsignError && <div className="text-[#ff9d97] text-sm font-mono">{callsignError}</div>}
                   <button
                     type="submit"
                     disabled={callsignLoading}
@@ -698,7 +702,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
             const pvpButton = (
               <button
                 onClick={() => handleStart('h2h')}
-                className="w-full flex-1 py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-2 border-[rgba(255,0,128,0.5)] text-[#ff0080] hover:bg-[rgba(255,0,128,0.04)] btn-glow"
+                className="w-full flex-1 py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-2 border-[rgba(255,0,128,0.5)] text-[#ff9ece] hover:bg-[rgba(255,0,128,0.04)] btn-glow"
               >
                 [ PvP MODE ]
                 <div className="text-[var(--c-secondary)] text-xs mt-1 font-normal tracking-wide">RANKED COMPETITIVE</div>
@@ -764,7 +768,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                         <span className="text-[var(--c-muted)] text-sm">|</span>
                         <button
                           onClick={() => setActiveTab('h2h')}
-                          className={`text-sm font-mono tracking-widest ${activeTab === 'h2h' ? 'text-[#ff0080]' : 'text-[var(--c-muted)] hover:text-[var(--c-secondary)]'}`}
+                          className={`text-sm font-mono tracking-widest ${activeTab === 'h2h' ? 'text-[#ff9ece]' : 'text-[var(--c-muted)] hover:text-[var(--c-secondary)]'}`}
                         >
                           PvP
                         </button>
@@ -786,7 +790,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                         <span className="text-[var(--c-muted)] text-sm">|</span>
                         <button
                           onClick={() => setActiveTab('roguelike')}
-                          className={`text-sm font-mono tracking-widest ${activeTab === 'roguelike' ? 'text-[#ff3333]' : 'text-[var(--c-muted)] hover:text-[var(--c-secondary)]'}`}
+                          className={`text-sm font-mono tracking-widest ${activeTab === 'roguelike' ? 'text-[#ff9d97]' : 'text-[var(--c-muted)] hover:text-[var(--c-secondary)]'}`}
                         >
                           DEADLOCK
                         </button>
@@ -796,7 +800,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   {activeTab === 'xp' && xpLeaderboard.length > 0 && (
                     <div key={`xp-${xpLeaderboard.length}`} className="divide-y divide-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]">
                       {xpLeaderboard.map((row, i) => (
-                        <div key={i} className="flex items-center gap-2 px-3 py-1.5 lg:py-2.5 text-sm lg:text-base font-mono anim-fade-in-up" style={{ opacity: 0, animationDelay: `${i * 60}ms` }}>
+                        <div key={i} className="flex items-center gap-2 px-3 py-1.5 lg:py-2.5 text-sm lg:text-base font-mono">
                           <span className="text-[var(--c-muted)] w-4">{i + 1}.</span>
                           {row.display_name ? (
                             <Link href={`/player/${encodeURIComponent(row.display_name)}`} className="flex-1 truncate hover:text-[var(--c-primary)] transition-colors">
@@ -807,7 +811,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                           )}
                           {row.research_graduated && <span className="text-[var(--c-accent)] text-sm">★</span>}
                           {(() => { const r = getRankFromLevel(row.level); return (
-                            <span className={`text-sm font-mono shrink-0`} style={{ color: r.color }}>
+                            <span className={`text-sm font-mono shrink-0`} style={{ color: `color-mix(in srgb, ${r.color} 40%, var(--ink))` }}>
                               {r.label}
                             </span>
                           ); })()}
@@ -819,7 +823,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   {canSeeDailyLb && activeTab === 'daily' && dailyLeaderboard.length > 0 && (
                     <div key={`daily-${dailyLeaderboard.length}`} className="divide-y divide-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]">
                       {dailyLeaderboard.map((entry, i) => (
-                        <div key={i} className="flex items-center gap-3 px-3 py-1.5 lg:py-2.5 anim-fade-in-up" style={{ opacity: 0, animationDelay: `${Math.min(i, 10) * 60}ms` }}>
+                        <div key={i} className="flex items-center gap-3 px-3 py-1.5 lg:py-2.5">
                           <span className={`text-sm font-mono w-4 shrink-0 ${i === 0 ? 'text-[var(--c-accent)]' : 'text-[var(--c-muted)]'}`}>{i + 1}</span>
                           {entry.name ? (
                             <Link href={`/player/${encodeURIComponent(entry.name)}`} className="text-sm font-mono flex-1 truncate hover:text-[var(--c-primary)] transition-colors">
@@ -829,7 +833,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                             <span className="text-[var(--c-muted)] text-sm font-mono flex-1 truncate">ANON</span>
                           )}
                           {(() => { const r = getRankFromLevel(entry.level ?? 1); return (
-                            <span className={`text-sm font-mono shrink-0`} style={{ color: r.color }}>{r.label}</span>
+                            <span className={`text-sm font-mono shrink-0`} style={{ color: `color-mix(in srgb, ${r.color} 40%, var(--ink))` }}>{r.label}</span>
                           ); })()}
                           <span className="text-[var(--c-primary)] text-sm font-mono font-bold">{entry.score}</span>
                         </div>
@@ -845,12 +849,12 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   {canSeeH2HLb && activeTab === 'h2h' && h2hLeaderboard.length > 0 && (
                     <div key={`h2h-${h2hLeaderboard.length}`} className="divide-y divide-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]">
                       {h2hLeaderboard.map((row, i) => (
-                        <div key={i} className="flex items-center gap-2 px-3 py-1.5 lg:py-2.5 text-sm lg:text-base font-mono anim-fade-in-up" style={{ opacity: 0, animationDelay: `${i * 60}ms` }}>
+                        <div key={i} className="flex items-center gap-2 px-3 py-1.5 lg:py-2.5 text-sm lg:text-base font-mono">
                           <span className="text-[var(--c-muted)] w-4">{row.position}.</span>
                           <Link href={`/player/${encodeURIComponent(row.displayName)}`} className="flex-1 truncate hover:text-[var(--c-primary)] transition-colors">
                             <RainbowName name={row.displayName} nameEffect={row.nameEffect} themeColor={row.themeColor} fallbackColor="#3cc462" />
                           </Link>
-                          <span className="text-sm font-mono shrink-0" style={{ color: row.rankColor }}>{row.rankLabel}</span>
+                          <span className="text-sm font-mono shrink-0" style={{ color: `color-mix(in srgb, ${row.rankColor} 40%, var(--ink))` }}>{row.rankLabel}</span>
                           <span className="text-[var(--c-primary)]">{row.rankPoints} pts</span>
                           <span className="text-[var(--c-muted)] text-xs">{row.wins}W/{row.losses}L</span>
                         </div>
@@ -863,8 +867,8 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   {canAccessDeadlock && activeTab === 'roguelike' && roguelikeLeaderboard.length > 0 && (
                     <div key={`roguelike-${roguelikeLeaderboard.length}`} className="divide-y divide-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]">
                       {roguelikeLeaderboard.map((entry, i) => (
-                        <div key={i} className="flex items-center gap-3 px-3 py-1.5 lg:py-2.5 anim-fade-in-up" style={{ opacity: 0, animationDelay: `${Math.min(i, 10) * 60}ms` }}>
-                          <span className={`text-sm font-mono w-4 shrink-0 ${i === 0 ? 'text-[#ff3333]' : 'text-[var(--c-muted)]'}`}>{i + 1}</span>
+                        <div key={i} className="flex items-center gap-3 px-3 py-1.5 lg:py-2.5">
+                          <span className={`text-sm font-mono w-4 shrink-0 ${i === 0 ? 'text-[#ff9d97]' : 'text-[var(--c-muted)]'}`}>{i + 1}</span>
                           {entry.name ? (
                             <Link href={`/player/${encodeURIComponent(entry.name)}`} className="text-sm font-mono flex-1 truncate hover:text-[var(--c-primary)] transition-colors">
                               <RainbowName name={entry.name} nameEffect={entry.nameEffect} themeColor={entry.themeColor} fallbackColor="#3cc462" />
@@ -873,12 +877,12 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                             <span className="text-[var(--c-muted)] text-sm font-mono flex-1 truncate">ANON</span>
                           )}
                           {entry.operationName && (
-                            <span className="text-[#ff3333] text-xs font-mono shrink-0 hidden sm:block truncate max-w-[80px]">{entry.operationName}</span>
+                            <span className="text-[#ff9d97] text-xs font-mono shrink-0 hidden sm:block truncate max-w-[80px]">{entry.operationName}</span>
                           )}
                           {entry.floorReached != null && (
                             <span className="text-[var(--c-secondary)] text-xs font-mono shrink-0">F{entry.floorReached}</span>
                           )}
-                          <span className="text-[#ff3333] text-sm font-mono font-bold shrink-0">{entry.score}</span>
+                          <span className="text-[#ff9d97] text-sm font-mono font-bold shrink-0">{entry.score}</span>
                         </div>
                       ))}
                     </div>
@@ -907,193 +911,88 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
               );
             })();
 
-            /* ── STAGE 1: New player (0-9 answers) ── */
-            if (stage === 1) {
-              return (
-                <div className="space-y-4">
-                  {/* Quest card */}
-                  {currentQuest && (
-                    <div className="term-border bg-[var(--c-bg)] border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)]">
-                      <div className="border-b border-[color-mix(in_srgb,var(--c-accent)_25%,transparent)] px-4 py-2">
-                        <span className="text-[var(--c-accent)] text-xs font-mono tracking-widest">ACTIVE_QUEST</span>
-                      </div>
-                      <div className="px-4 py-4 space-y-4">
-                        <div className="flex items-start gap-3">
-                          <span className="text-2xl">{currentQuest.icon}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-[var(--c-accent)] text-base font-mono font-bold tracking-widest">{currentQuest.name}</div>
-                            <div className="text-[var(--c-secondary)] text-sm font-mono mt-2 leading-relaxed">{currentQuest.detail}</div>
-                            <div className="text-[var(--c-accent)] text-xs font-mono mt-2">Reward: +{currentQuest.xpReward} XP · Unlocks: {currentQuest.reward}</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2.5 bg-[var(--c-dark)]">
-                            <div
-                              className="h-full bg-[var(--c-accent)] transition-all"
-                              style={{ width: `${(currentQuestProgress / currentQuest.target) * 100}%` }}
-                            />
-                          </div>
-                          <span className="text-[var(--c-accent)] text-sm font-mono font-bold">{currentQuestProgress}/{currentQuest.target}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  {/* Big research button — separate from quest */}
-                  <button
-                    onClick={() => handleStart('research')}
-                    className="w-full py-5 term-border font-mono font-bold tracking-widest text-lg active:scale-95 transition-all border-2 border-[color-mix(in_srgb,var(--c-accent)_60%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow"
-                  >
-                    [ RESEARCH MODE ]
-                    <div className="text-[var(--c-secondary)] text-sm mt-1 font-normal tracking-wide">Analyze emails. Earn clearance.</div>
-                  </button>
-                  {versionLink}
-                </div>
-              );
-            }
-
-            /* ── STAGE 2: PvP unlocked (10-19 answers) ── */
-            if (stage === 2) {
-              return (
-                <div className="space-y-4">
-                  {/* Quest + research button — expandable for detail */}
-                  {currentQuest && (
-                    <div className="term-border bg-[var(--c-bg)] border-[color-mix(in_srgb,var(--c-accent)_30%,transparent)]">
-                      <button
-                        onClick={() => setQuestExpanded(v => !v)}
-                        className="w-full px-4 py-3 text-left hover:bg-[color-mix(in_srgb,var(--c-accent)_3%,transparent)] transition-colors"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span>{currentQuest.icon}</span>
-                            <span className="text-[var(--c-accent)] text-sm font-mono font-bold tracking-wide">{currentQuest.name}</span>
-                            <span className="text-[var(--c-muted)] text-xs font-mono">+{currentQuest.xpReward} XP</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[var(--c-accent)] text-sm font-mono font-bold">{currentQuestProgress}/{currentQuest.target}</span>
-                            <span className="text-[var(--c-accent)] text-xs">{questExpanded ? '▲' : '▼'}</span>
-                          </div>
-                        </div>
-                        <p className="text-[var(--c-muted)] text-xs font-mono mt-1">{currentQuest.description}</p>
-                        <div className="h-2 bg-[var(--c-dark)] mt-2">
-                          <div
-                            className="h-full bg-[var(--c-accent)] transition-all"
-                            style={{ width: `${(currentQuestProgress / currentQuest.target) * 100}%` }}
-                          />
-                        </div>
-                      </button>
-                      {questExpanded && (
-                        <div className="px-4 pb-3 space-y-3 border-t border-[color-mix(in_srgb,var(--c-accent)_15%,transparent)]">
-                          <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed pt-3">{currentQuest.detail}</div>
-                          <div className="text-[var(--c-accent)] text-xs font-mono">Reward: +{currentQuest.xpReward} XP · Unlocks: {currentQuest.reward}</div>
-                        </div>
-                      )}
-                      <div className="px-4 pb-3">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
-                          className="w-full py-4 term-border font-mono font-bold tracking-widest text-base active:scale-95 transition-all border-2 border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow anim-pulse-glow"
-                        >
-                          [ RESEARCH MODE ]
-                          <div className="text-[var(--c-secondary)] text-xs mt-1 font-normal tracking-wide">Analyze emails. Earn clearance.</div>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {pvpButton}
-                  {versionLink}
-                </div>
-              );
-            }
-
-            /* ── STAGE 3: Daily unlocked (20-29 answers) ── */
-            if (stage === 3) {
-              return (
-                <div className="space-y-4">
-                  {/* Quest compact + research — expandable for detail */}
-                  {currentQuest && (
-                    <div className="term-border bg-[var(--c-bg)] border-[color-mix(in_srgb,var(--c-accent)_25%,transparent)]">
-                      <button
-                        onClick={() => setQuestExpanded(v => !v)}
-                        className="w-full px-4 py-3 text-left hover:bg-[color-mix(in_srgb,var(--c-accent)_3%,transparent)] transition-colors"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-[var(--c-accent)] tracking-widest">QUEST:</span>
-                            <span>{currentQuest.icon}</span>
-                            <span className="text-[var(--c-accent)] text-sm font-mono font-bold">{currentQuest.name}</span>
-                            <span className="text-[var(--c-muted)] text-xs font-mono">+{currentQuest.xpReward} XP</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[var(--c-accent)] text-sm font-mono font-bold">{currentQuestProgress}/{currentQuest.target}</span>
-                            <span className="text-[var(--c-accent)] text-xs">{questExpanded ? '▲' : '▼'}</span>
-                          </div>
-                        </div>
-                        <div className="h-1.5 bg-[var(--c-dark)] mt-2">
-                          <div
-                            className="h-full bg-[var(--c-accent)] transition-all"
-                            style={{ width: `${(currentQuestProgress / currentQuest.target) * 100}%` }}
-                          />
-                        </div>
-                      </button>
-                      {questExpanded && (
-                        <div className="px-4 pb-3 space-y-3 border-t border-[color-mix(in_srgb,var(--c-accent)_15%,transparent)]">
-                          <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed pt-3">{currentQuest.detail}</div>
-                          <div className="text-[var(--c-accent)] text-xs font-mono">Reward: +{currentQuest.xpReward} XP · Unlocks: {currentQuest.reward}</div>
-                        </div>
-                      )}
-                      <div className="px-4 pb-3">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
-                          className="w-full py-3 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow"
-                        >
-                          [ RESEARCH MODE ]
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    {pvpButton}
-                    {dailyButton}
-                  </div>
-                  {canAccessDeadlock && (
-                    <button
-                      onClick={() => handleStart('roguelike')}
-                      className="w-full py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[#ff3333] hover:bg-[rgba(255,51,51,0.05)]"
-                      style={{ borderColor: 'rgba(255, 51, 51, 0.35)' }}
-                    >
-                      [ DEADLOCK ]
-                      <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">Roguelike Survival</div>
-                    </button>
-                  )}
-                  {leaderboard}
-                  {versionLink}
-                </div>
-              );
-            }
-
-            /* ── STAGE 4: Fully unlocked (30+ answers) ── */
+            const canResearch = stage === 1 || (stage < 4 && !!currentQuest);
             return (
-              <div className="space-y-4">
-                <p className="text-[var(--c-accent)] text-sm text-center font-mono">
-                  RESEARCH COMPLETE — 30/30. Thank you for contributing.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  {pvpButton}
-                  {dailyButton}
+              <>
+                <section className="terminalhero">
+                  <div>
+                    <h2>{stage === 4 ? 'Research complete' : 'Research mode'}</h2>
+                    {stage === 4 ? (
+                      <p>30/30. Thank you for contributing.</p>
+                    ) : (
+                      <p>Analyze emails. Earn clearance. Classify 10 emails and find out which clues you missed. Your answers contribute to the phishing study.</p>
+                    )}
+                    {canResearch && (
+                      <button className="primary" aria-label="[ Start research mode ]"
+                        onClick={() => handleStart('research')}>
+                        <Icon name="start" />Start research
+                      </button>
+                    )}
+                  </div>
+                  <div className="art"><Hardware part="monitor" /></div>
+                </section>
+                <div className="twins">
+                  <section>
+                    {currentQuest && stage < 4 && (
+                      <>
+                        {stage === 1 ? <h3>{currentQuest.name}</h3> : (
+                          <button className="quest-toggle" aria-expanded={questExpanded}
+                            onClick={() => setQuestExpanded(v => !v)}>
+                            {currentQuest.icon} {currentQuest.name} <Icon name="down" />
+                          </button>
+                        )}
+                        {stage === 2 && <p>{currentQuest.description}</p>}
+                        {(stage === 1 || questExpanded) && <>
+                          <p>{currentQuest.detail}</p>
+                          <small>Unlocks · {currentQuest.reward}</small>
+                        </>}
+                        <div className="track" aria-hidden="true">
+                          {Array.from({length: currentQuest.target}, (_, i) => (
+                            <b className={i < currentQuestProgress ? 'done' : i === currentQuestProgress ? 'now' : ''} key={i} />
+                          ))}
+                        </div>
+                        <div className="row">
+                          <span>{currentQuestProgress} of {currentQuest.target} answers</span>
+                          <span>+{currentQuest.xpReward} XP</span>
+                        </div>
+                      </>
+                    )}
+                    {stage >= 3 ? (
+                      <div className="rankings"><h3>Leaderboard</h3>{leaderboard}</div>
+                    ) : xpLeaderboard.length > 0 && (
+                      <>
+                        <hr />
+                        <h3>XP leaderboard</h3>
+                        {xpLeaderboard.slice(0,2).map((row, index) => (
+                          <div className="row" key={index}>
+                            <span>{index + 1} &nbsp; {row.display_name || 'Anonymous'}</span>
+                            <span>{row.xp.toLocaleString()} XP</span>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </section>
+                  <section className="modes">
+                    <h3>Game modes</h3>
+                    {stage >= 2 ? pvpButton : <LockedMode name="Head-to-head" target={10} />}
+                    {stage >= 3 ? dailyButton : <LockedMode name="Daily Challenge" target={20} />}
+                    {stage === 4 ? freeplayButton : <LockedMode name="Freeplay" target={30} />}
+                    {canAccessDeadlock && (
+                      <button
+                        onClick={() => handleStart('roguelike')}
+                        className="w-full py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[#ff9d97] hover:bg-[rgba(255,51,51,0.05)]"
+                        style={{ borderColor: 'rgba(255, 51, 51, 0.35)' }}
+                      >
+                        [ DEADLOCK ]
+                        <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">Roguelike Survival</div>
+                      </button>
+                    )}
+
+                    {!canAccessDeadlock && <LockedMode name="Deadlock" target={30} />}
+                  </section>
                 </div>
-                {canAccessDeadlock && (
-                  <button
-                    onClick={() => handleStart('roguelike')}
-                    className="w-full py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[#ff3333] hover:bg-[rgba(255,51,51,0.05)]"
-                    style={{ borderColor: 'rgba(255, 51, 51, 0.35)' }}
-                  >
-                    [ DEADLOCK ]
-                    <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">Roguelike Survival</div>
-                  </button>
-                )}
-                {freeplayButton}
-                {leaderboard}
                 {versionLink}
-              </div>
+              </>
             );
           })()}
 
@@ -1156,6 +1055,13 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </Workstation>
   );
+}
+
+function LockedMode({name, target}: {name: string; target: number}) {
+  return <div className="row">
+    <span><Icon name="lock" />{name}</span><span>{target} answers</span>
+  </div>;
 }
