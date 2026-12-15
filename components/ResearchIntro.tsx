@@ -53,9 +53,6 @@ export function ResearchIntro({ onBegin }: { onBegin: () => void }) {
               Your email is used for sign-in only and is never stored in the research dataset. No IP,
               location, or identifying information is recorded.
             </p>
-            <Link href="/methodology" className="link">
-              Research methodology
-            </Link>
           </section>
         </div>
         <div className="end">

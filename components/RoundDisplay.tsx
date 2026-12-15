@@ -64,7 +64,6 @@ export function RoundDisplay({
       actions={actions}
       controls={controls}
       prompt={prompt}
-      info="AI-generated for research. Brand names used for realism only. No affiliation."
     >
       <div className="status">
         <b>

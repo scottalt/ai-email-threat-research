@@ -81,7 +81,7 @@ export function Workstation({ screen, title, actions, children, prompt, info, co
             <div className="prompt">
               <strong>
                 &gt; {prompt}
-                <i className="cursor" aria-hidden="true" />
+                {!playing && <i className="cursor" aria-hidden="true" />}
               </strong>
               {info && <span>{info}</span>}
             </div>
