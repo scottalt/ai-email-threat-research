@@ -1,5 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
+export async function openPlay(page: Page): Promise<void> {
+  // SIGINT types each line before showing its advance button.
+  const advance = page.locator('.sigint-box').getByRole('button');
+  // Consecutive briefings can reuse the same button without hiding it.
+  await page.addLocatorHandler(advance, () => advance.click(), { noWaitAfter: true });
+  await page.goto('/play');
+}
+
 /**
  * Answer one game card: confidence → answer → wait for server check.
  * Returns the parsed /api/cards/check response for assertions.
@@ -42,26 +50,19 @@ export async function clickNext(page: Page): Promise<void> {
  * Handles: intro screen → tutorial mini-game → ready for real cards.
  */
 export async function completeResearchOnboarding(page: Page): Promise<void> {
-  // Intro screen — click BEGIN
-  const beginButton = page.getByRole('button', { name: /begin/i });
-  if (await beginButton.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    await beginButton.click();
-  }
+  const begin = page.getByRole('button', { name: /begin research/i });
+  const confidence = page.getByRole('button', { name: /certain|likely|guessing/i }).first();
+  // Returning players can go straight to the first card.
+  await expect(begin.or(confidence)).toBeVisible({ timeout: 15_000 });
+  if (!await begin.isVisible()) return;
 
-  // Tutorial — has a TRAINING_SIMULATION banner
-  const trainingBanner = page.getByText('TRAINING_SIMULATION');
-  if (await trainingBanner.isVisible({ timeout: 5_000 }).catch(() => false)) {
-    // Tutorial requires: confidence → answer → "GOT IT"
-    const confidence = page.getByRole('button', { name: /certain|likely|guessing/i }).first();
-    await expect(confidence).toBeVisible({ timeout: 3_000 });
-    await confidence.click();
+  await begin.click();
+  const training = page.getByText('TRAINING_SIMULATION');
+  await expect(training.or(confidence).first()).toBeVisible({ timeout: 15_000 });
+  if (!await training.isVisible()) return;
 
-    const phishing = page.getByRole('button', { name: /phishing/i });
-    await expect(phishing).toBeVisible({ timeout: 3_000 });
-    await phishing.click();
-
-    const gotIt = page.getByRole('button', { name: /got it/i });
-    await expect(gotIt).toBeVisible({ timeout: 3_000 });
-    await gotIt.click();
-  }
+  await confidence.click();
+  await page.getByRole('button', { name: /phishing/i }).click();
+  await page.getByRole('button', { name: /got it.*start research/i }).click();
+  await expect(training).toBeHidden();
 }

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ensureTestUser, seedGraduatedUser, resetPlayerState, TEST_FREEPLAY_EMAIL, TEST_FREEPLAY_ROUND_EMAIL } from './helpers/test-accounts';
 import { injectSession } from './helpers/auth';
-import { answerCard, clickNext } from './helpers/game-actions';
+import { openPlay, answerCard, clickNext } from './helpers/game-actions';
 import { countAnswersBySession, getSession } from './helpers/db-assertions';
 
 const supabaseUrl = process.env.TEST_SUPABASE_URL!;
@@ -18,10 +18,9 @@ test.describe('Freeplay Mode', () => {
   test('full round: 10 cards with server-verified answers', async ({ page }) => {
     test.setTimeout(180_000);
     await injectSession(page, supabaseUrl, user.accessToken, user.refreshToken);
-    await page.goto('/play');
+    await openPlay(page);
 
-    // Match "[ PLAY ]" but not "HOW_TO_PLAY"
-    const playButton = page.getByRole('button', { name: /^\[\s*play\s*\]$/i });
+    const playButton = page.getByRole('button', { name: /^\[\s*freeplay\s*\]$/i });
     await expect(playButton).toBeVisible({ timeout: 15_000 });
     await playButton.click();
 
@@ -55,7 +54,7 @@ test.describe('Freeplay Round Completion', () => {
     test.setTimeout(180_000);
 
     await injectSession(page, supabaseUrl, user.accessToken, user.refreshToken);
-    await page.goto('/play');
+    await openPlay(page);
 
     // Capture the session ID from the first /api/cards/ request
     const cardsResponse = page.waitForResponse(
@@ -63,8 +62,7 @@ test.describe('Freeplay Round Completion', () => {
       { timeout: 60_000 },
     );
 
-    // Match "[ PLAY ]" but not "HOW_TO_PLAY"
-    const playButton = page.getByRole('button', { name: /^\[\s*play\s*\]$/i });
+    const playButton = page.getByRole('button', { name: /^\[\s*freeplay\s*\]$/i });
     await expect(playButton).toBeVisible({ timeout: 15_000 });
     await playButton.click();
 

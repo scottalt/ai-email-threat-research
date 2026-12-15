@@ -6,7 +6,7 @@ import {
   TEST_GRADUATED_EMAIL,
 } from './helpers/test-accounts';
 import { injectSession } from './helpers/auth';
-import { answerCard } from './helpers/game-actions';
+import { openPlay, answerCard } from './helpers/game-actions';
 
 const supabaseUrl = process.env.TEST_SUPABASE_URL!;
 
@@ -21,9 +21,9 @@ test.describe('Graduated User Modes & Pages', () => {
 
   test('daily challenge: server-verified answer', async ({ page }) => {
     await injectSession(page, supabaseUrl, graduatedUser.accessToken, graduatedUser.refreshToken);
-    await page.goto('/play');
+    await openPlay(page);
 
-    const dailyButton = page.getByRole('button', { name: /daily challenge/i });
+    const dailyButton = page.getByRole('button', { name: /^\[\s*daily\s*\]/i });
     await expect(dailyButton).toBeVisible({ timeout: 15_000 });
 
     const cardsResponse = page.waitForResponse(
@@ -41,19 +41,17 @@ test.describe('Graduated User Modes & Pages', () => {
 
   test('expert mode: server-verified answer', async ({ page }) => {
     await injectSession(page, supabaseUrl, graduatedUser.accessToken, graduatedUser.refreshToken);
-    await page.goto('/play');
+    // Expert no longer has a menu button. Exercise the authenticated deal and check directly.
+    const sessionId = crypto.randomUUID();
+    const deal = await page.request.get('/api/cards/expert', { params: { sessionId } });
+    expect(deal.ok()).toBe(true);
+    expect(await deal.json()).toHaveLength(10);
 
-    const expertButton = page.getByRole('button', { name: /expert/i });
-    await expect(expertButton).toBeVisible({ timeout: 15_000 });
-
-    const cardsResponse = page.waitForResponse(
-      (resp) => resp.url().includes('/api/cards/expert'),
-      { timeout: 30_000 },
-    );
-    await expertButton.click();
-    await cardsResponse;
-
-    const checkData = await answerCard(page);
+    const check = await page.request.post('/api/cards/check', {
+      data: { sessionId, cardIndex: 0, userAnswer: 'phishing', confidence: 'certain' },
+    });
+    expect(check.ok()).toBe(true);
+    const checkData = await check.json();
     expect(checkData).toHaveProperty('correct');
     expect(checkData).toHaveProperty('isPhishing');
     expect(typeof checkData.correct).toBe('boolean');
