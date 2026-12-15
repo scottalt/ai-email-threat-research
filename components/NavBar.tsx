@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { usePlayer } from '@/lib/usePlayer';
 import { useNavVisibility } from '@/lib/NavVisibilityContext';
+import { Icon } from './Workstation';
 import { version } from '@/package.json';
 import { playerGet, playerSet } from '@/lib/player-storage';
 
@@ -22,7 +23,13 @@ function shouldHideForPath(pathname: string): boolean {
   return HIDDEN_PATHS.some((p) => pathname.startsWith(p));
 }
 
-export function NavBar() {
+const WorkstationMenu = createContext<ReactNode>(null);
+
+export function MenuSlot() {
+  return useContext(WorkstationMenu);
+}
+
+export function NavBar({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { signedIn } = usePlayer();
   const { navHidden } = useNavVisibility();
@@ -41,15 +48,34 @@ export function NavBar() {
     }
   }, [signedIn]);
 
-  if (!signedIn) return null;
-  if (navHidden) return null;
-  if (shouldHideForPath(pathname)) return null;
+  const visible = signedIn && !navHidden && !shouldHideForPath(pathname);
+  const embedded = ['/play', '/intel/player', '/methodology'].includes(pathname);
 
   const links = NAV_LINKS;
   const navAnim = bootSeen ? '' : 'animate-[fadeIn_0.5s_ease-in_2s_both]';
 
+  const menu = visible && embedded ? (
+    <nav aria-label="Terminal" className="terminal-menu">
+      <details>
+        <summary aria-label="Navigation"><Icon name="menu" /></summary>
+      </details>
+      <div className="menu-links">
+          <Link href="/">Threat Terminal</Link>
+          {links.map(link => <Link key={link.path} href={link.path}
+            aria-current={link.match(pathname) ? 'page' : undefined}>
+            {link.label}
+            {link.label === 'PROFILE' && pendingFriends > 0 && <i aria-label="Pending friend requests" />}
+          </Link>)}
+          <Link href="/changelog" onClick={() => { playerSet('lastSeenVersion', version); setHasUnread(false); }}>
+            WHAT&apos;S NEW{hasUnread && <i aria-label="Unread changes" />}
+          </Link>
+      </div>
+    </nav>
+  ) : null;
+
   return (
-    <>
+    <WorkstationMenu.Provider value={menu}>
+      {visible && !embedded && <>
       {/* Desktop: top bar */}
       <nav className={`hidden lg:flex fixed top-0 left-0 right-0 z-50 bg-[var(--c-bg)] border-b border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] px-6 py-2.5 items-center justify-between font-mono ${navAnim}`} style={{ boxShadow: '0 2px 12px color-mix(in srgb, var(--c-primary) 6%, transparent)' }}>
         <Link href="/" className="text-[var(--c-primary)] text-[17px] font-bold tracking-widest" style={{ textShadow: '0 0 8px color-mix(in srgb, var(--c-primary) 40%, transparent)' }}>
@@ -115,6 +141,8 @@ export function NavBar() {
           })}
         </div>
       </nav>
-    </>
+      </>}
+      {children}
+    </WorkstationMenu.Provider>
   );
 }

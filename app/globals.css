@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./workstation.css";
 
 :root {
   --phosphor: #00ff41;
