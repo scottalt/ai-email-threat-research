@@ -25,20 +25,20 @@ export function ResearchIntro({ onBegin }: { onBegin: () => void }) {
             <article>
               <Icon name="user" />
               <div>
-                <h3>Sender domain</h3>Select Show address next to the sender name to reveal the actual email
+                <h3>Sender domain</h3>Tap Show address next to the sender name to reveal the actual email
                 address.
               </div>
             </article>
             <article>
               <Icon name="file" />
               <div>
-                <h3>Attachment name</h3>Check for suspicious filenames.
+                <h3>Attachment name</h3>Check Attachment for suspicious filenames.
               </div>
             </article>
             <article>
               <Icon name="lens" />
               <div>
-                <h3>URL destinations</h3>Select any link to inspect the full URL without visiting it.
+                <h3>URL destinations</h3>Tap any link to inspect the full URL.
               </div>
             </article>
           </section>
@@ -56,9 +56,6 @@ export function ResearchIntro({ onBegin }: { onBegin: () => void }) {
           </section>
         </div>
         <div className="end">
-          <button onClick={onBegin} className="primary">
-            Begin research
-          </button>
           <small>
             10 answers unlock PvP. 20 unlock Daily Challenge. 30 unlock Freeplay.{' '}
             <Link href="/intel/player">Preview</Link>.<br />
@@ -66,6 +63,9 @@ export function ResearchIntro({ onBegin }: { onBegin: () => void }) {
             are used for realism and do not imply endorsement. <Link href="/privacy">Privacy</Link> ·{' '}
             <Link href="/terms">Terms</Link>
           </small>
+          <button onClick={onBegin} className="primary">
+            Begin research
+          </button>
         </div>
       </div>
     </Workstation>

@@ -1,29 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+/** Decorative only. Render the same hex texture on the server and client. */
+const lines = Array.from({ length: 80 }, (_, index) => {
+  const word = (Math.imul(index + 1, 0x9e3779b1) >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  return `0x${word.slice(0, 4)} ${word.slice(4)}`;
+});
+const text = [...lines, ...lines].join('\n');
 
-/** Ambient scrolling hex text — decorative background texture for terminal immersion */
 export function DataStream() {
-  const lines = useMemo(() => {
-    const hexChars = '0123456789ABCDEF';
-    const result: string[] = [];
-    for (let i = 0; i < 80; i++) {
-      let line = '0x';
-      for (let j = 0; j < 4; j++) {
-        line += hexChars[Math.floor(Math.random() * 16)];
-      }
-      line += ' ';
-      for (let j = 0; j < 4; j++) {
-        line += hexChars[Math.floor(Math.random() * 16)];
-      }
-      result.push(line);
-    }
-    return result;
-  }, []);
-
-  // Double the lines for seamless scroll loop
-  const text = [...lines, ...lines].join('\n');
-
   return (
     <div className="hidden md:block fixed inset-0 pointer-events-none z-[-1] overflow-hidden select-none" aria-hidden="true">
       <div className="absolute left-3 top-0 data-stream whitespace-pre">

@@ -177,6 +177,7 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
   const [flying, setFlying] = useState(false);
   const [processing, setProcessing] = useState(false);
 
+  const callHeading = useRef<HTMLHeadingElement>(null);
   const renderTime          = useRef<number>(Date.now());
   const confidenceTime      = useRef<number | null>(null);
   const maxScrollDepth      = useRef<number>(0);
@@ -238,9 +239,10 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
               className="rocker"
               aria-pressed={confidence === value}
               disabled={confidence !== null}
-              onClick={() => {
+              onClick={(event) => {
                 setConfidence(value);
                 confidenceTime.current = Date.now();
+                if (event.detail === 0) callHeading.current?.focus({ preventScroll: true });
               }}
             >
               <i />
@@ -251,7 +253,7 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
         </div>
       </div>
       <div className="unit">
-        <h2>
+        <h2 ref={callHeading} tabIndex={-1}>
           <b>2</b>Your call
           <i />
           {confidence ? (

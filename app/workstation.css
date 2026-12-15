@@ -39,6 +39,7 @@
   text-underline-offset: 3px;
 }
 .model80 .ribbon :is(a, button, summary):focus-visible,
+.model80 .unit h2:focus-visible,
 .model80 .unit h2 button:focus-visible {
   outline: 3px solid #101918;
   outline-offset: 2px;
@@ -1678,6 +1679,10 @@
   gap: 28px;
   border-top: 1px solid var(--line);
   padding-top: 22px;
+}
+.model80.research .end {
+  flex-direction: column;
+  align-items: flex-start;
 }
 .model80 .end button {
   flex: none;
