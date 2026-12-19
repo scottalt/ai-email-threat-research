@@ -136,6 +136,7 @@ export function Game({ previewMode = false, onRoomView }: {
   const hasAutoStarted = useRef(false);
   const tutorialCorrectRef = useRef(false);
   const [flashClass, setFlashClass] = useState<string | null>(null);
+  const answerWrites = useRef<Promise<void>[]>([]);
   const sessionFinalized = useRef<Promise<void>>(Promise.resolve());
   const { setNavHidden } = useNavVisibility();
   const { triggerSigint } = useSigint();
@@ -185,6 +186,7 @@ export function Game({ previewMode = false, onRoomView }: {
   }
 
   function startRound(newMode: GameMode = 'freeplay') {
+    answerWrites.current = [];
     sessionId.current = generateSessionId();
     sessionStartedAt.current = new Date().toISOString();
 
@@ -475,11 +477,14 @@ export function Game({ previewMode = false, onRoomView }: {
       referrer: document.referrer,
     };
 
-    fetch('/api/answers', {
+    const write = fetch('/api/answers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ answer: answerEvent, session: sessionPayload }),
+    }).then(response => {
+      if (!response.ok) console.error('[answers] submit failed:', response.status);
     }).catch((err) => { console.error('[answers] submit failed:', err); });
+    answerWrites.current.push(write);
   }
 
   function handleNext() {
@@ -492,17 +497,24 @@ export function Game({ previewMode = false, onRoomView }: {
       }
       // Record session completion — must complete before leaderboard submission
       if (typeof window !== 'undefined' && mode !== 'preview') {
-        sessionFinalized.current = fetch('/api/sessions', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: sessionId.current,
-            finalScore: totalScore,
-            finalRank: getRankFromLevel(1).label,
-            completedAt: new Date().toISOString(),
-            cardsAnswered: Math.min(deck.length, ROUND_SIZE),
-          }),
-        }).then((r) => { if (!r.ok) console.error('[sessions] finalize failed:', r.status); }).catch((err) => { console.error('[sessions] finalize failed:', err); });
+        // Snapshot before a new round can replace the current session.
+        // The summary can open immediately, but XP and finalization must
+        // follow the answer writes that create the session and its owner.
+        const body = JSON.stringify({
+          sessionId: sessionId.current,
+          finalScore: totalScore,
+          finalRank: getRankFromLevel(1).label,
+          completedAt: new Date().toISOString(),
+          cardsAnswered: Math.min(deck.length, ROUND_SIZE),
+        });
+        sessionFinalized.current = Promise.all(answerWrites.current)
+          .then(() => fetch('/api/sessions', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          }))
+          .then(r => { if (!r.ok) console.error('[sessions] finalize failed:', r.status); })
+          .catch(err => { console.error('[sessions] finalize failed:', err); });
       }
       setPhase('summary');
 

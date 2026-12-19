@@ -654,7 +654,7 @@ export function createScene(canvas,screen,root=document.body){
     crt.material=powered?material:glass
     material.uniforms.shine.value=glass.map
     image.needsUpdate=true
-    if(still())paintRoom()
+    if(still()&&!root.classList.contains('flat'))paintRoom()
   }
   refresh()
   return {refresh,hit(x,y){
