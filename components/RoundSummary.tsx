@@ -351,7 +351,7 @@ export function RoundSummary({ score, total, totalScore, results, mode, sessionI
       )}
 
       <button
-        onClick={onPlayAgain}
+        data-return-to-desk="" onClick={onPlayAgain}
         className="w-full py-4 term-border text-[var(--c-primary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)] active:scale-95 transition-all"
       >
         [ BACK TO TERMINAL ]

@@ -5,16 +5,22 @@ import { useMemo } from 'react';
 /** Ambient scrolling hex text — decorative background texture for terminal immersion */
 export function DataStream() {
   const lines = useMemo(() => {
+    // The same decorative stream must hydrate without replacing the game tree.
+    let seed = 48171;
+    const digit = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed >>> 28;
+    };
     const hexChars = '0123456789ABCDEF';
     const result: string[] = [];
     for (let i = 0; i < 80; i++) {
       let line = '0x';
       for (let j = 0; j < 4; j++) {
-        line += hexChars[Math.floor(Math.random() * 16)];
+        line += hexChars[digit()];
       }
       line += ' ';
       for (let j = 0; j < 4; j++) {
-        line += hexChars[Math.floor(Math.random() * 16)];
+        line += hexChars[digit()];
       }
       result.push(line);
     }

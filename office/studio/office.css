@@ -1,0 +1,72 @@
+﻿#pan-room:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  cursor: grab;
+  touch-action: none;
+}
+#pan-room:active {
+  cursor: grabbing;
+}
+main:has(#desk-tools[data-tool='office']) #pan-room {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+#desk-tools[data-tool='office'] .detail {
+  width: min(94vw, 815px);
+  padding: 7px;
+  bottom: 68px;
+  display: grid;
+  gap: 6px;
+}
+#desk-tools[data-tool='office'] :is(nav, .detail > div) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+#desk-tools[data-tool='office'] .detail button {
+  padding: 5px 9px;
+  min-height: 32px;
+}
+#desk-tools[data-tool='office'] .tools button:not([data-tool='office']) {
+  display: none;
+}
+#desk-tools[data-tool='office'] [data-tool='office'] {
+  display: none;
+}
+#desk-tools[data-tool='office'] .tools {
+  display: none;
+}
+#desk-tools[data-tool='office'] label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#desk-tools[data-tool='office'] input {
+  margin: 0;
+  width: 90px;
+}
+#desk-line {
+  pointer-events: none;
+}
+@media (max-width: 850px), (max-aspect-ratio: 1/1) {
+  #desk-tools[data-tool='office'] .detail {
+    bottom: 10px;
+  }
+  #desk-tools[data-tool='office'] .detail button {
+    padding: 5px 7px;
+  }
+}
+@media (max-height: 520px) {
+  #desk-tools[data-tool='office'] .detail {
+    bottom: 4px;
+    width: 81vw;
+    left: 44%;
+  }
+  #desk-tools[data-tool='office'] .detail button {
+    min-height: 27px;
+    padding: 3px 5px;
+  }
+}

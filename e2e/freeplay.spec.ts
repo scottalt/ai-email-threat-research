@@ -39,6 +39,65 @@ test.describe('Freeplay Mode', () => {
       if (i < 9) await clickNext(page);
     }
   });
+
+  test.describe('Three.js dev preview', () => {
+    test.use({
+      viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+      contextOptions: { reducedMotion: 'reduce' },
+    });
+
+    test('Just Play completes and saves one Freeplay session', async ({ page }) => {
+      test.setTimeout(210_000);
+      const response = await page.request.head('/office/index.html');
+      test.skip(response.status() === 404, 'Office disabled for this deployment');
+      expect(response.ok()).toBe(true);
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.name));
+      await injectSession(page, supabaseUrl, user.accessToken, user.refreshToken);
+      await page.goto('/play?room=1&office=1');
+      const office = page.frameLocator('iframe[title="Threat Terminal office"]');
+      const tap = async (name: string) => office.getByRole('button', { name, exact: true }).tap({ timeout: 25_000 });
+      await expect(office.locator('[data-route=story]')).toBeVisible({ timeout: 80_000 });
+      await office.locator('[data-route=desk]').tap();
+      // Reproduce a slow final answer without substituting any server response.
+      let release!: () => void;
+      const debrief = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/api/answers', async route => {
+        if (route.request().postDataJSON().answer.answerOrdinal === 10) await debrief;
+        await route.continue();
+      });
+      const ids: string[] = [];
+      let saved = 0;
+      let savedAtFinalize = -1;
+      page.on('response', response => {
+        if (new URL(response.url()).pathname === '/api/answers' && response.ok()) saved++;
+      });
+      page.on('request', request => {
+        if (new URL(request.url()).pathname === '/api/answers' && request.method() === 'POST') {
+          ids.push(request.postDataJSON().answer.sessionId);
+        } else if (new URL(request.url()).pathname === '/api/sessions' && request.method() === 'PATCH') {
+          savedAtFinalize = saved;
+        }
+      });
+      await tap('START FREEPLAY   >');
+      for (let n = 0; n < 10; n++) {
+        await tap('2x LIKELY');
+        const checked = page.waitForResponse(r => new URL(r.url()).pathname === '/api/cards/check');
+        await tap('PHISHING');
+        expect((await checked).ok()).toBe(true);
+        await tap(n === 9 ? 'DEBRIEF   >' : 'NEXT MESSAGE   >');
+      }
+      release();
+      await tap('RETURN TO TERMINAL');
+      await expect.poll(() => ids.length).toBe(10);
+      expect(new Set(ids).size).toBe(1);
+      expect(ids[0]).toBeTruthy();
+      await expect.poll(() => countAnswersBySession(ids[0], 'freeplay'), { timeout: 30_000 }).toBe(10);
+      await expect.poll(async () => !!(await getSession(ids[0]))?.completed_at, { timeout: 20_000 }).toBe(true);
+      expect(savedAtFinalize).toBe(10);
+      expect(errors).toEqual([]);
+    });
+  });
 });
 
 test.describe('Freeplay Round Completion', () => {

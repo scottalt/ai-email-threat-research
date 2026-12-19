@@ -1,0 +1,164 @@
+// Only run against the isolated local Next server described in docs/room-cutover.md.
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+const disabled = process.argv.includes('--disabled');
+const base = disabled ? 'http://127.0.0.1:4362' : 'http://127.0.0.1:' + (Number(process.env.ROOM_SMOKE_PORT) || 4361);
+const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
+const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'technical',
+  researchGraduated:true,researchAnswersSubmitted:30,researchSessionsCompleted:3,
+  totalSessions:6,xp:950,level:3,achievements:[],featuredBadges:[],themeId:'phosphor',
+  seenMoments:['first_freeplay','pvp_unlock','first_daily','first_research','research_complete','daily_unlock']};
+const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
+ from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
+try {
+ for(const scenario of disabled ? ['disabled'] : ['phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+  const mobile=scenario.startsWith('phone');
+  const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
+  page.setDefaultTimeout(18000);
+  const assets=[],checks=[],deals=[],errors=[];
+  const gate=Promise.withResolvers();
+  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+  await page.route('**/*',route=>{
+   const req=route.request(),url=new URL(req.url()),path=url.pathname;
+   if(url.origin==='http://127.0.0.1:54329')return route.fulfill({json:{id:'fixture',app_metadata:{},user_metadata:{}}});
+   if(url.origin!==base)return route.abort();
+   if(path.startsWith('/room/')){
+    assets.push(path);
+    if(scenario==='blocked')return route.abort();
+    if(scenario==='race')return gate.promise.then(()=>route.continue());
+   }
+   if(!path.startsWith('/api/'))return route.continue();
+   let json={};
+   if(path==='/api/player')json=['research','phoneResearch'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
+   if(path.includes('leaderboard'))json=[];
+   if(path==='/api/cards/research'){deals.push('research');json=deck}
+   if(path==='/api/cards/freeplay'){deals.push(url.searchParams.get('sessionId'));json=deck}
+   if(path==='/api/cards/check'){
+    checks.push(req.postDataJSON());
+    json={correct:true,isPhishing:true,pointsEarned:10,streak:1,cardId:'demo0',difficulty:'easy',clues:['Example'],highlights:[],explanation:'Local explanation'};
+   }
+   return route.fulfill({json});
+  });
+  await page.addInitScript(()=>{
+    sessionStorage.setItem('bootSeen','1');
+    sessionStorage.setItem('p:fixture:sigint_spoke','1');
+    document.cookie='sb-127-auth-token='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))+'; path=/play';
+  });
+  const next=page.locator('.sigint-box').getByRole('button');
+  await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
+  try{
+   await page.goto(base+'/play'+(scenario==='classic'?'':mobile?'?room=1&phone=1':'?room=1'));
+   if(['play','research','switch','loss'].includes(scenario)){
+     if(scenario!=='play')await page.getByRole('button',{name:'Skip opening'}).click();
+     if(scenario==='play'){
+       await page.waitForSelector('[data-state=desk]');
+       const lamp=page.locator('#lamp');
+       await lamp.click();
+       assert.equal(await lamp.getAttribute('aria-pressed'),'false');
+       await page.locator('#lamp-chain').click();
+       assert.equal(await lamp.getAttribute('aria-pressed'),'true');
+       await page.locator('#blinds').click();
+       assert.equal(await page.locator('#blinds').getAttribute('aria-expanded'),'false');
+       await page.keyboard.press('KeyG');
+     }
+     await page.getByRole('button',{name:'Power on monitor'}).click();
+     await page.waitForSelector('[data-state=ready]');
+   }
+   const free=page.locator('[data-mode=free]');
+   if(['research','phoneResearch'].includes(scenario)){
+     const exit=page.getByRole('button',{name:'Classic view'});
+     await exit.waitFor();
+     await page.getByRole('button',{name:/research mode/i}).click();
+     await exit.waitFor({state:'detached'});
+     await page.getByText(/Training card [0-9]/).first().waitFor();
+     assert.deepEqual(deals,['research']);
+     assert.equal(checks.length,0);
+     assert.equal(await page.locator('[data-room-canvas]').count(),0);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
+   if(scenario!=='race')await free.waitFor();
+   if(scenario==='phoneRound'){
+     await page.waitForSelector('[data-pilot=phone]');
+     await free.tap();
+     await page.getByRole('button',{name:/guessing/i}).tap();
+     const answer=page.getByRole('button',{name:/phishing/i});
+     const original=await answer.elementHandle();
+     await page.getByRole('button',{name:'Classic view'}).tap();
+     assert(await original.evaluate(el=>el.isConnected));
+     await answer.tap();
+     await page.getByRole('button',{name:/next transmission/i}).waitFor();
+     assert.equal(deals.length,1);
+     assert.equal(checks.length,1);
+     assert.equal(checks[0].sessionId,deals[0]);
+     assert.equal(assets.length,0);
+   }else if(scenario==='disabled'){
+    assert.equal(await page.locator('[data-pilot]').count(),0);
+    assert.equal(assets.length,0);
+   }else if(scenario==='race'){
+    await page.getByRole('button',{name:'Open without 3D'}).click();
+    await free.click();
+    await page.locator('[data-state=phone]').waitFor({state:'attached'});
+    gate.resolve();
+    await page.getByText('Training card 0').waitFor();
+    assert.equal(deals.length,1);
+    assert.equal(await page.locator('[data-room-canvas]').count(),0);
+   }else if(['classic','small','blocked'].includes(scenario)){
+    await page.waitForSelector(scenario==='classic'?'[data-pilot=off]':'[data-state=phone]',{state:'attached'});
+    assert.equal(assets.length,scenario==='blocked'?1:0);
+   }else{
+    const exit=page.getByRole('button',{name:'Classic view'});
+    await exit.waitFor();
+    if(scenario==='play'){
+      await page.getByRole('button',{name:'Desk view'}).click();
+      await page.locator('#rx-voice').click();
+      assert.equal(await page.locator('#rx-voice').getAttribute('aria-pressed'),'false');
+      await page.locator('#rx-play').click();
+      await page.waitForSelector('#rx-voice[aria-pressed=true]');
+      await page.getByRole('button',{name:'Zoom in'}).click();
+    }
+    await free.hover();
+    await page.screenshot({path:'test-results/pilot-menu.png'});
+    await free.click();
+    const choice=page.getByRole('button',{name:/certain|likely|guessing/i}).first();
+    if(scenario==='play'){
+      await choice.waitFor();
+      await page.locator('#crt-dial').click();
+      await page.locator('#crt-dial').press('ArrowUp');
+      await page.getByText('LIKELY',{exact:true}).waitFor();
+    }else await choice.click();
+    const answer=page.getByRole('button',{name:/phishing/i});
+    await answer.waitFor();
+    await page.screenshot({path:"test-results/pilot-round.png"});
+    if(scenario==='play'){
+      await page.getByRole('button',{name:'Power off monitor'}).click();
+      assert.equal(await answer.count(),0);
+      await page.getByRole('button',{name:'Power on monitor'}).click();
+      await page.getByRole('button',{name:'Enlarge screen'}).click();
+      await page.getByRole('button',{name:'Back to office'}).click();
+      await answer.click();
+      await page.getByRole('button',{name:/next transmission/i}).click();
+      await page.getByText('Training card 1').waitFor();
+      assert(await exit.isVisible());
+    }else{
+    const original=await answer.elementHandle();
+    if(scenario==='switch')await exit.click();
+    else await page.locator('[data-room-canvas]').evaluate(c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    if(scenario==='loss')await page.waitForSelector('[data-state=phone]');
+    else await exit.waitFor({state:'detached'});
+    assert(await original.evaluate(el=>el.isConnected));
+    await answer.click();
+    await page.locator('main').getByRole('button',{name:/next/i}).first().waitFor();
+    }
+    assert.equal(deals.length,1);assert.equal(checks.length,1);
+    assert.ok(deals[0]);assert.equal(checks[0].sessionId,deals[0]);
+   }
+   assert.deepEqual(errors,[]);
+   console.log('PASS',scenario,assets.length);
+  }catch(err){
+    console.log(assets.slice(0,3), (await page.locator('body').innerText()).slice(-510));
+    throw err;
+  }finally{gate.resolve();await page.close()}
+ }
+} finally {await browser.close()}

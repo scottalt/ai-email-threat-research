@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { roomRequested } from '@/lib/room-preview';
 import { playClick, playKeyPress } from '@/lib/sounds';
 
 const MUSIC_SRC = '/audio/joelfazhari-synthetic-deception-loopable-epic-cyberpunk-crime-music-157454.mp3';
@@ -43,8 +45,13 @@ function stopMusic() {
 }
 
 export function TerminalSounds() {
+  const playing = usePathname() === '/play';
   // ── Music ──
   useEffect(() => {
+    if (playing && roomRequested()) {
+      stopMusic();
+      return;
+    }
     function handleGesture() {
       if (musicWanted() && _audio?.paused !== false) {
         startMusic();
@@ -80,14 +87,14 @@ export function TerminalSounds() {
       window.removeEventListener('music-change', handleMusicChange);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [playing]);
 
   // ── SFX: click and keypress ──
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       const target = e.target as HTMLElement;
       if (target.closest('button') || target.closest('[role="button"]') || target.closest('a')) {
-        playClick();
+        if (!target.closest('[data-room-audio]')) playClick();
       }
     }
 

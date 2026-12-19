@@ -1,6 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { RadioLine } from './RadioLine';
+
+import { RoomRadio } from './RoomPilot';
+import { useContext, useState, useEffect, useRef } from 'react';
 import { Typewriter } from './Typewriter';
 import { playBootTick } from '@/lib/sounds';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
@@ -30,6 +33,7 @@ export function Handler({ lines: rawLines, buttonText = 'CONTINUE', onDismiss, a
   const lines = rawLines?.length ? rawLines : ['...'];
   const [currentLine, setCurrentLine] = useState(0);
   const [typingDone, setTypingDone] = useState(false);
+  const radio = useContext(RoomRadio);
   const { soundEnabled } = useSoundEnabled();
 
   // Play entry sound on mount only
@@ -74,14 +78,18 @@ export function Handler({ lines: rawLines, buttonText = 'CONTINUE', onDismiss, a
             key={currentLine}
             className={`border-l-2 border-[var(--c-accent)] pl-3 min-h-[3rem] ${!typingDone ? 'sigint-typing-border' : ''}`}
           >
-            <Typewriter
+            {radio && !typingDone ? (
+              <RadioLine text={lines[currentLine]} onFinish={() => setTypingDone(true)} />
+            ) : radio ? (
+              <span className="text-sm font-mono text-[var(--c-secondary)]">{lines[currentLine]}</span>
+            ) : <Typewriter
               text={lines[currentLine]}
               speed={20}
               delay={200}
               onComplete={() => setTypingDone(true)}
               className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed"
               sound={soundEnabled}
-            />
+            />}
           </div>
         </div>
 

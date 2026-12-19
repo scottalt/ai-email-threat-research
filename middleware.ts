@@ -67,6 +67,6 @@ export const config = {
     '/api/admin/:path*',
     '/api/player/admin/:path*',
     // Run on all page requests, skip Next.js internals and static files
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|icons|sw.js|robots.txt|sitemap.xml|opengraph-image|icon.svg|og-image.png).*)',
+    '/((?!office/index\\.html$|office/assets/|room/c922a97d8bcd/|_next/static|_next/image|favicon.ico|manifest.json|icons|sw.js|robots.txt|sitemap.xml|opengraph-image|icon.svg|og-image.png).*)',
   ],
 };

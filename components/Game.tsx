@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, useEffect, Component, type ReactNode } from 'react';
+import { OfficeFeed } from "./Office";
+import { useContext, useState, useRef, useEffect, useLayoutEffect, Component, type ReactNode } from 'react';
 
 class SummaryErrorBoundary extends Component<
   { onReset: () => void; children: ReactNode },
@@ -50,6 +51,7 @@ import { H2HResult } from './H2HResult';
 import { RoguelikeRun } from './RoguelikeRun';
 import type { Card, DealCard, Answer, Confidence, RoundResult, GameMode, AnswerEvent, SessionPayload } from '@/lib/types';
 import type { SafeDealCard } from '@/lib/card-utils';
+import { roomRequested } from '@/lib/room-preview';
 import { useSoundEnabled, useMusicEnabled } from '@/lib/useSoundEnabled';
 import { usePlayer } from '@/lib/usePlayer';
 import { useNavVisibility } from '@/lib/NavVisibilityContext';
@@ -77,7 +79,10 @@ type GamePhase = 'start' | 'playing' | 'checking' | 'feedback'
   | 'handler_research_brief' | 'handler_tutorial_intro' | 'handler_tutorial_complete' | 'handler_first_research'
   | 'h2h_lobby' | 'h2h_queue' | 'h2h_countdown' | 'h2h_match' | 'h2h_result';
 
-export function Game({ previewMode = false }: { previewMode?: boolean }) {
+export function Game({ previewMode = false, onRoomView }: {
+  previewMode?: boolean;
+  onRoomView?: (view: import('./RoomPilot').RoomView) => void;
+}) {
   const [phase, setPhase] = useState<GamePhase>('start');
   const [deck, setDeck] = useState<(DealCard | SafeDealCard)[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -87,7 +92,7 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
   const [totalScore, setTotalScore] = useState(0);
   const [mode, setMode] = useState<GameMode>('freeplay');
   const [dailyResult, setDailyResult] = useState<{ score: number; totalScore: number } | null>(null);
-  const { soundEnabled } = useSoundEnabled();
+  const { soundEnabled, toggleSound } = useSoundEnabled();
   const { musicEnabled, toggleMusic } = useMusicEnabled();
   const { profile, refreshProfile } = usePlayer();
   const sessionId = useRef<string>('');
@@ -100,9 +105,38 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
   const [h2hOpponentThemeColor, setH2HOpponentThemeColor] = useState('#00ff41');
   const [h2hResult, setH2HResult] = useState<{ winnerId: string | null; myPointsDelta: number; opponentPointsDelta: number; reason: string } | null>(null);
   const [roguelikeActive, setRoguelikeActive] = useState(false);
+  const publish = useContext(OfficeFeed);
+  useLayoutEffect(() => {
+    if (!publish) return;
+    const surface = roguelikeActive ? 'roguelike' : phase === 'start' ? 'menu' : mode;
+    const texture = surface === 'freeplay' || surface === 'daily';
+    const current = deck[currentIndex];
+    publish({
+      phase: roguelikeActive ? 'operation' : phase, mode: surface,
+      progress: Math.max(profile?.researchGraduated ? 10 : 0, profile?.researchAnswersSubmitted ?? 0),
+      sound: soundEnabled, name: profile?.displayName || 'Operator', level: profile?.level ?? 1,
+      index: currentIndex, total: ROUND_SIZE, points: totalScore, streak,
+      mail: texture && phase === 'playing' && current ? {
+        type: current.type, from: current.from, subject: current.subject, body: current.body,
+        replyTo: current.replyTo, attachmentName: current.attachmentName, sentAt: current.sentAt
+      } : undefined,
+      result: texture && phase === 'feedback' ? lastResult : null,
+      results: texture && phase === 'summary' ? results : undefined,
+    });
+  }, [publish, roguelikeActive, mode, phase, profile, soundEnabled, currentIndex, totalScore, streak, deck, lastResult, results]);
+  useLayoutEffect(() => {
+    if (!onRoomView) return;
+    if (publish) return onRoomView(phase === 'start' && !roguelikeActive ? 'menu' : 'session');
+    if (roguelikeActive) return onRoomView('classic');
+    if (phase === 'start') return onRoomView('menu');
+    const supported = mode === 'freeplay' && (['loading', 'playing', 'checking', 'feedback'].includes(phase));
+    onRoomView(supported ? 'freeplay' : 'classic');
+  }, [onRoomView, phase, mode, roguelikeActive, publish]);
+
   const hasAutoStarted = useRef(false);
   const tutorialCorrectRef = useRef(false);
   const [flashClass, setFlashClass] = useState<string | null>(null);
+  const answerWrites = useRef<Promise<void>[]>([]);
   const sessionFinalized = useRef<Promise<void>>(Promise.resolve());
   const { setNavHidden } = useNavVisibility();
   const { triggerSigint } = useSigint();
@@ -152,6 +186,7 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
   }
 
   function startRound(newMode: GameMode = 'freeplay') {
+    answerWrites.current = [];
     sessionId.current = generateSessionId();
     sessionStartedAt.current = new Date().toISOString();
 
@@ -442,11 +477,14 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
       referrer: document.referrer,
     };
 
-    fetch('/api/answers', {
+    const write = fetch('/api/answers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ answer: answerEvent, session: sessionPayload }),
+    }).then(response => {
+      if (!response.ok) console.error('[answers] submit failed:', response.status);
     }).catch((err) => { console.error('[answers] submit failed:', err); });
+    answerWrites.current.push(write);
   }
 
   function handleNext() {
@@ -459,17 +497,24 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
       }
       // Record session completion — must complete before leaderboard submission
       if (typeof window !== 'undefined' && mode !== 'preview') {
-        sessionFinalized.current = fetch('/api/sessions', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: sessionId.current,
-            finalScore: totalScore,
-            finalRank: getRankFromLevel(1).label,
-            completedAt: new Date().toISOString(),
-            cardsAnswered: Math.min(deck.length, ROUND_SIZE),
-          }),
-        }).then((r) => { if (!r.ok) console.error('[sessions] finalize failed:', r.status); }).catch((err) => { console.error('[sessions] finalize failed:', err); });
+        // Snapshot before a new round can replace the current session.
+        // The summary can open immediately, but XP and finalization must
+        // follow the answer writes that create the session and its owner.
+        const body = JSON.stringify({
+          sessionId: sessionId.current,
+          finalScore: totalScore,
+          finalRank: getRankFromLevel(1).label,
+          completedAt: new Date().toISOString(),
+          cardsAnswered: Math.min(deck.length, ROUND_SIZE),
+        });
+        sessionFinalized.current = Promise.all(answerWrites.current)
+          .then(() => fetch('/api/sessions', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          }))
+          .then(r => { if (!r.ok) console.error('[sessions] finalize failed:', r.status); })
+          .catch(err => { console.error('[sessions] finalize failed:', err); });
       }
       setPhase('summary');
 
@@ -793,8 +838,9 @@ export function Game({ previewMode = false }: { previewMode?: boolean }) {
           total={ROUND_SIZE}
           streak={streak}
           totalScore={totalScore}
-          musicEnabled={musicEnabled}
-          onToggleMusic={toggleMusic}
+          audioLabel={roomRequested() ? 'Sound' : 'Music'}
+          audioEnabled={roomRequested() ? soundEnabled : musicEnabled}
+          onToggleAudio={roomRequested() ? toggleSound : toggleMusic}
           onQuit={() => setPhase('start')}
           mode={mode}
         />

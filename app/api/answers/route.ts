@@ -286,10 +286,9 @@ export async function POST(req: NextRequest) {
       game_mode: s.gameMode,
       is_daily_challenge: s.isDailyChallenge,
       started_at: s.startedAt,
-      completed_at: s.completedAt,
+      // Only the session finalizer owns completion, score and rank. A late
+      // progress upsert must not clear them after a round has finished.
       cards_answered: s.cardsAnswered,
-      final_score: s.finalScore,
-      final_rank: s.finalRank,
       device_type: s.deviceType,
       viewport_width: s.viewportWidth,
       viewport_height: s.viewportHeight,
