@@ -1,0 +1,122 @@
+﻿'use client';
+
+import { createContext, useEffect, useRef } from 'react';
+import type { SafeDealCard } from '@/lib/card-utils';
+import type { RoundResult } from '@/lib/types';
+
+export type DisplayFrame = {
+  phase: string;
+  mode: string;
+  progress: number;
+  name: string;
+  level: number;
+  index: number;
+  total: number;
+  sound: boolean;
+  points: number;
+  streak: number;
+  mail?: Omit<SafeDealCard, '_idx'>;
+  result?: RoundResult | null;
+  results?: RoundResult[];
+};
+
+export const OfficeFeed = createContext<((frame: DisplayFrame) => void) | null>(null);
+
+type OfficeWindow = Window & {
+  terminal?: { draw: (frame: DisplayFrame, confidence: number) => void };
+  command?: (action: string, value?: number) => void;
+};
+
+// The original office owns the camera and computer. The mounted Game is the
+// only owner of a deal, confidence timing, answers, checks and finalization.
+export function Office({ frame, confidence, turn, reader }: {
+  frame: DisplayFrame | null;
+  confidence: number;
+  turn: (value: number) => void;
+  reader: () => void;
+}) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  // Keep interactive multi-step modes mounted in the same game tree and
+  // project their controls onto the moving cabinet without copying state.
+  useEffect(() => {
+    const host = ref.current!;
+    const shell = host.parentElement!;
+    if (frame?.mode !== 'roguelike' && frame?.mode !== 'h2h' && frame?.phase !== 'daily_complete') return;
+    const glass = host.contentDocument?.getElementById('screen');
+    const power = host.contentDocument?.getElementById('crt-power');
+    const camera = host.contentDocument?.getElementById('explore');
+    if (!glass || !power) return;
+    const align = () => {
+      const box = glass.getBoundingClientRect();
+      for (const [name,n] of Object.entries({x:box.left,y:box.top,w:box.width,h:box.height})) {
+        shell.style.setProperty('--tube-'+name, n+'px');
+      }
+      shell.toggleAttribute('data-dark', power.getAttribute('aria-pressed') !== 'true' || camera?.getAttribute('aria-expanded') === 'true');
+    };
+    const watch = new MutationObserver(align);
+    for (const node of [glass,power,camera]) if (node) watch.observe(node,{attributes:true});
+    const resize = new ResizeObserver(align);
+    resize.observe(glass);
+    align();
+    return () => { watch.disconnect(); resize.disconnect(); shell.removeAttribute('data-dark'); };
+  }, [frame?.mode, frame?.phase]);
+  useEffect(() => {
+    const host = ref.current!;
+    const fail = () => {
+      if (!(host.contentWindow as OfficeWindow)?.terminal) reader();
+    };
+    const timeout = window.setTimeout(fail, 45000);
+    host.addEventListener('error', fail);
+    window.addEventListener('room-reader', reader);
+    return () => {
+      clearTimeout(timeout);
+      host.removeEventListener('error', fail);
+      window.removeEventListener('room-reader', reader);
+    };
+  }, [reader]);
+  useEffect(() => {
+    const host = ref.current!;
+    const screen = host.contentWindow as OfficeWindow;
+    const game = host.parentElement!;
+    const send = () => {
+      if (frame) screen.terminal?.draw(frame, confidence);
+    };
+    const click = (selector: string) => {
+      const key = game.querySelector<HTMLButtonElement>(selector);
+      if (!key || key.disabled) return reader();
+      key.click();
+    };
+    screen.command = (action, value) => {
+      if (action === 'reader') return reader();
+      if (action === 'audio' && frame) {
+        try { localStorage.setItem('sfx_enabled', String(!frame.sound)); } catch {}
+        window.dispatchEvent(new CustomEvent('sfx-change', { detail: !frame.sound }));
+      }
+      if (frame?.phase === 'start') {
+        const choices: Record<string,string> = {start:'free', daily:'daily', duel:'duel', survival:'survival', study:'study'};
+        if (Object.hasOwn(choices, action)) click('[data-mode=' + choices[action] + ']');
+      }
+      if (frame?.phase === 'playing') {
+        if (action === 'quit') click('[aria-label="Quit game"]');
+        if (action === 'dial' && value && [1,2,3].includes(value)) turn(value);
+        if (confidence && (action === 'phishing' || action === 'legit')) click('[data-answer="' + action + '"]');
+      }
+      if (action === 'next' && frame?.phase === 'feedback') click('[data-room-feedback] [data-room-key]');
+      if (action === 'home' && frame?.phase === 'summary') click('[data-return-to-desk]');
+    };
+    // Navigation replaces the initial about:blank global.
+    const bind = screen.command;
+    const loaded = () => {
+      screen.command = bind;
+      send();
+    };
+    host.addEventListener('load', loaded);
+    send();
+    return () => {
+      host.removeEventListener('load', loaded);
+      delete screen.command;
+    };
+  }, [frame, confidence, reader, turn]);
+  return <iframe ref={ref} src="/office/index.html?host=1" title="Threat Terminal office"
+    style={{position:'fixed', inset:0, width:'100%', height:'100dvh', background:'#06100f', border:0, zIndex:120}} />;
+}

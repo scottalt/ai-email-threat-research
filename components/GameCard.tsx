@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { RadioLine } from './RadioLine';
+import { CrtDisplay, RoomDial } from './RoomPilot';
+import { useContext, useState, useRef, useEffect } from 'react';
 import type { DealCard, Answer, Confidence, GameMode } from '@/lib/types';
 import type { SafeDealCard } from '@/lib/card-utils';
 
@@ -22,8 +24,9 @@ interface Props {
   total: number;
   streak: number;
   totalScore: number;
-  musicEnabled: boolean;
-  onToggleMusic: () => void;
+  audioLabel: 'Sound' | 'Music';
+  audioEnabled: boolean;
+  onToggleAudio: () => void;
   onQuit: () => void;
   mode?: GameMode;
 }
@@ -276,7 +279,8 @@ function SMSDisplay({ card, onScroll, onUrlInspected }: {
   );
 }
 
-export function GameCard({ card, onAnswer, questionNumber, total, streak, totalScore, musicEnabled, onToggleMusic, onQuit, mode }: Props) {
+export function GameCard({ card, onAnswer, questionNumber, total, streak, totalScore, audioLabel, audioEnabled, onToggleAudio, onQuit, mode }: Props) {
+  const crt = useContext(CrtDisplay);
   const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [flying, setFlying] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -287,6 +291,19 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
   const headersEverOpened   = useRef(false);
   const urlEverInspected    = useRef(false);
   const answered            = useRef(false);
+  const [radioCheck, setRadioCheck] = useState(false);
+  const connectDial = useContext(RoomDial);
+  useEffect(() => {
+    if (!connectDial) return;
+    connectDial(CONFIDENCE_OPTIONS.findIndex(opt => opt.value === confidence) + 1, level => {
+      const choice = CONFIDENCE_OPTIONS[level - 1];
+      if (!choice || answered.current || confidence === choice.value) return;
+      setConfidence(choice.value);
+      confidenceTime.current = Date.now();
+    });
+    return () => connectDial(1);
+  }, [confidence, connectDial]);
+
 
   function handleButton(answer: Answer) {
     if (!confidence || answered.current) return;
@@ -316,7 +333,8 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
   const streakAtBonus = streak > 0 && streak % 3 === 0;
 
   return (
-    <div className="flex flex-col items-center gap-4 w-full max-w-sm lg:max-w-lg px-4 pb-safe">
+    <div data-room-inbox="" className="flex flex-col items-center gap-4 w-full max-w-sm lg:max-w-lg px-4 pb-safe">
+      {connectDial && !radioCheck && <button type="button" hidden data-replay="" onClick={() => setRadioCheck(true)} />}
       {/* HUD */}
       <div className="w-full flex flex-wrap items-center justify-between gap-y-1 text-sm font-mono">
         <div className="flex items-center gap-2">
@@ -325,23 +343,25 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
             className="text-[var(--c-dark)] text-sm font-mono hover:text-[#ff3333] transition-colors p-2 -m-2"
             aria-label="Quit game"
           >
-            [QUIT]
+            {crt ? 'Quit' : '[QUIT]'}
           </button>
           {mode === 'research' && (
             <span className="text-[var(--c-accent)] text-sm font-mono">[RES]</span>
           )}
-          <span className="font-mono text-sm">
-            <span className="text-[var(--c-dark)]">[</span>
-            {Array.from({ length: total }, (_, i) => (
-              <span
-                key={i}
-                style={{
-                  color: i < questionNumber - 1 ? 'var(--c-primary)' : 'var(--c-dark)',
-                }}
-              >▓</span>
-            ))}
-            <span className="text-[var(--c-dark)]">]</span>
-          </span>
+          {crt ? <span className="text-[var(--c-accent)]">Mail {questionNumber} / {total}</span> : (
+            <span className="font-mono text-sm">
+              <span className="text-[var(--c-dark)]">[</span>
+              {Array.from({ length: total }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    color: i < questionNumber - 1 ? 'var(--c-primary)' : 'var(--c-dark)',
+                  }}
+                >▓</span>
+              ))}
+              <span className="text-[var(--c-dark)]">]</span>
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <span className={`text-[var(--c-secondary)] ${streakAtBonus ? 'text-[var(--c-primary)]' : ''}`}>
@@ -349,10 +369,10 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
           </span>
           <span className="text-[var(--c-secondary)]">PTS:<span className="text-[var(--c-primary)]">{totalScore}</span></span>
           <button
-            onClick={onToggleMusic}
-            className={`font-mono text-sm transition-colors p-2 -m-2 ${musicEnabled ? 'text-[var(--c-primary)]' : 'text-[var(--c-secondary)]'}`}
+            onClick={onToggleAudio}
+            className={`font-mono text-sm transition-colors p-2 -m-2 ${audioEnabled ? 'text-[var(--c-primary)]' : 'text-[var(--c-secondary)]'}`}
           >
-            {musicEnabled ? '[MUSIC]' : '[MUSIC OFF]'}
+            {audioLabel === 'Sound' ? (audioEnabled ? 'Sound on' : 'Sound off') : (audioEnabled ? '[MUSIC]' : '[MUSIC OFF]')}
           </button>
         </div>
       </div>
@@ -380,15 +400,17 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
       </div>
 
       {/* Controls */}
+      {connectDial && radioCheck && <RadioLine text="Still here, operator. Take your time." onFinish={() => setRadioCheck(false)} />}
       {!confidence ? (
         <div className="w-full space-y-2">
           <div className="text-sm text-[var(--c-secondary)] font-mono text-center tracking-widest">
-            — SET CONFIDENCE BEFORE ANSWERING —
+            {crt ? 'How confident are you?' : '— SET CONFIDENCE BEFORE ANSWERING —'}
           </div>
           <div className="flex gap-2">
             {CONFIDENCE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
+                data-room-key=""
                 onClick={() => { setConfidence(opt.value); confidenceTime.current = Date.now(); }}
                 className={`flex-1 py-3 term-border font-mono text-sm tracking-wider transition-all active:scale-95 hover:bg-[color-mix(in_srgb,var(--c-primary)_6%,transparent)] flex flex-col items-center gap-0.5 ${opt.color}`}
               >
@@ -414,13 +436,15 @@ export function GameCard({ card, onAnswer, questionNumber, total, streak, totalS
           </div>
           <div className="flex gap-3">
             <button
-              onClick={() => handleButton('phishing')}
+              data-room-key=""
+              data-answer="phishing" onClick={() => handleButton('phishing')}
               className="flex-1 py-4 border border-[rgba(255,51,51,0.5)] text-[#ff3333] font-mono font-bold tracking-widest text-sm hover:bg-[rgba(255,51,51,0.1)] active:scale-95 transition-all btn-glow"
             >
               PHISHING
             </button>
             <button
-              onClick={() => handleButton('legit')}
+              data-room-key=""
+              data-answer="legit" onClick={() => handleButton('legit')}
               className="flex-1 py-4 border border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)] text-[var(--c-primary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_10%,transparent)] active:scale-95 transition-all btn-glow"
             >
               LEGIT

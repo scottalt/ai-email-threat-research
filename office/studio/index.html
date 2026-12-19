@@ -1,0 +1,67 @@
+﻿<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23071713'/%3E%3Cpath stroke='%2376ffac' stroke-width='3' fill='none' d='M4 8h24v16H4zM4 8l12 10L28 8'/%3E%3C/svg%3E"><title>Threat Terminal • Studio</title>
+<style>
+@font-face{font-family:jet;src:url(../JetBrainsMono-Regular.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#050908;color:var(--g);--g:#76ffac;--a:#ffc262;font-family:jet,monospace}
+canvas,main{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#screen{position:absolute;visibility:hidden;container-type:size;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--g) 10%,#02100c),#020b09);text-shadow:0 0 .7em color-mix(in srgb,currentColor 38%,transparent);overflow:hidden}
+.flat #screen{visibility:visible!important;width:min(100vw,132dvh)!important;height:min(100dvh,83vw)!important;left:max(0px,50vw - 66dvh)!important;top:max(0px,50dvh - 41.5vw)!important;border:5px double #305147;border-radius:3%}
+@media(max-aspect-ratio:1/1){.flat #screen{height:100dvh!important;top:0!important}}
+#screen:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0001 0 1px,transparent 1px 4px);pointer-events:none}
+section{height:100%;padding:4cqh 5cqw;display:flex;flex-direction:column;gap:2cqh;font-size:min(2.35cqw,3.15cqh);line-height:1.45}
+header,footer,nav,.row{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+header,footer{justify-content:space-between;font-size:.86em;border-bottom:1px solid;padding-bottom:.55em}
+footer{border:0;border-top:1px solid;padding:.6em 0 0;margin-top:auto}
+button,input{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;padding:.38em .7em;cursor:pointer;touch-action:manipulation;text-shadow:inherit}
+button:hover:not(.on){background:#ffffff12;color:var(--g)}button:focus-visible,.on{background:var(--g);color:#03120c;text-shadow:none;box-shadow:0 0 1em #78ffae29}
+b,small,.gold{color:var(--a)}article{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--g) transparent;overflow-wrap:anywhere;padding:.2em}
+h1,h2,p{margin:.35em 0}h1{font-size:1.65em}h2{font-size:1.22em}p{color:#d2eedf}aside{padding:.5em;background:#ffffff0b;border-left:3px solid var(--a);font-size:.9em}
+nav button{flex:1}svg{display:block;filter:drop-shadow(0 0 .45em color-mix(in srgb,currentColor 32%,transparent))}
+.title{align-items:center;justify-content:center;gap:3cqh;text-align:center;letter-spacing:.12em;cursor:pointer}
+.title svg{width:min(84cqw,106cqh)}.title button{font-weight:bold;letter-spacing:.12em;padding:.6em 2em}
+.boot{animation:boot .45s ease-out}@keyframes boot{from{transform:scaleY(.01);filter:brightness(5)}}
+#skip{position:absolute;right:4vw;bottom:5vh;background:#061712;color:#fff}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:.5em}.menu button{text-align:left}
+.hero{display:flex;align-items:center;gap:5%;margin:3cqh 0}.hero svg{width:30%;flex:none}
+@container (aspect-ratio < 1){section{font-size:min(4cqw,2.65cqh);padding:3cqh 4cqw}.title{gap:5cqh}.row{font-size:.86em;gap:.35em}.menu{grid-template-columns:1fr}.hero svg{width:25%}nav{gap:.4em}button{padding:.6em .4em}}
+.reduce *{animation:none!important}
+section:not(.title){padding:5.5cqh 6cqw;gap:1.5cqh}
+.row[hidden]{display:none}
+.hero{margin:0 0 1cqh}.hero svg{width:24%}
+.record{font-size:.9em;margin-bottom:1.4cqh;color:var(--a)}
+.meter{display:flex;align-items:center;gap:1em}
+.meter span{flex:1;height:.7em;background:linear-gradient(to right,var(--g) var(--fill),#ffffff21 var(--fill))}
+@container (aspect-ratio < 1){
+section:not(.title){padding:4cqh 5cqw;font-size:min(4.15cqw,2.5cqh)}
+.hero h1{font-size:1.3em}.hero svg{width:21%}
+.row{display:grid;grid-template-columns:auto 1fr 1.1fr 1.25fr;font-size:.87em}
+.row button{padding:.65em .1em}
+
+.menu button{padding:.48em}
+}
+</style><link rel=stylesheet href="./controls.css"><link rel=stylesheet href="./entry.css">
+<div id="loader">
+ <div class="startup" role="status">
+  <div class="emblem"></div><strong>THREAT TERMINAL</strong>
+  <i class="boot-track"></i><span>Connecting to the workstation&hellip;</span>
+ </div>
+ <div class="brief">
+  <div class="mast"><div class="brand"><div class="emblem"></div>Threat Terminal</div><button id="about-study">Research</button></div>
+  <div class="lead">
+   <h1>Can you<br> spot the<br> phish?</h1>
+   <p>Ten emails. Some are genuine. Others are traps. Check the sender, inspect the links and make your call.</p>
+   <div class="actions"><button id="launch" class="on">Start playing <span aria-hidden="true">&#9654;</span></button><button id="instructions">How it works</button></div>
+  </div>
+  <div class="base"><div class="signal" role="status">Loading the room&hellip;</div><div>Local practice</div></div>
+  <dialog id="briefing"><h2></h2><p></p><form method="dialog"><button class="on">Back</button></form></dialog>
+ </div>
+</div>
+<main inert><canvas></canvas><div id=screen><div class="raster"></div></div><button hidden id="crt-power" aria-label="CRT power" aria-pressed="true">&#x23FB;</button>
+<button hidden id="crt-dial" aria-label="Confidence" aria-describedby="dial-help">CONF. <span>1&times;</span></button>
+<span hidden id="dial-help">Click to cycle confidence or use arrow keys, scroll or drag.</span>
+<button hidden class="device" id="blinds" aria-label="Window blinds" aria-expanded="true">Blinds</button>
+<button hidden class="device" id="lamp-chain" aria-label="Pull lamp chain" title="Pull down or tap to switch lamp"></button>
+<button hidden class="device" id="lamp" aria-label="Desk lamp" title="Switch desk lamp">Lamp</button>
+<button hidden class="device" id="rx-voice" aria-label="SIGINT voice" title="Toggle SIGINT voice">Voice</button>
+<button hidden class="device" id="rx-play" aria-label="Play SIGINT message" title="Play SIGINT message">Play</button>
+<output hidden id="rx-message"></output><output id="dial-value"></output>
+<div aria-hidden="true" id="caption"></div><button id="start-pc" hidden>Press power to start <kbd>Enter</kbd></button><button id=skip hidden>Skip intro [Enter]</button></main><script type=module src="./ui.js"></script></html>

@@ -68,6 +68,8 @@ backups/
 
 # playwright
 /test-results/
+/public/office/
+/public/room/
 /playwright-report/
 
 # promo code seeds (contain secret codes)

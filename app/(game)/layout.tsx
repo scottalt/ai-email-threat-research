@@ -56,7 +56,10 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <ThemeSync />
           <BackfillTrigger />
-          <PresenceSync />
+          {/* Fixture builds have no realtime endpoint. WebKit throws on the blocked socket. */}
+          {process.env.NEXT_PUBLIC_ROOM_PREVIEW === '1' &&
+            process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY === 'local-test-only'
+            ? null : <PresenceSync />}
           <SigintProvider>
           <AnnouncementBanner />
           <NavVisibilityProvider>

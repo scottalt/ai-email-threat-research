@@ -52,7 +52,7 @@ export function ensureUnlocked() {
 // that same gesture misses because the context was still suspended when the
 // SFX handler fired. Fix: await resume, then retroactively play the click
 // so the user hears feedback on their very first tap.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof AudioContext !== 'undefined') {
   const warmUp = async () => {
     ensureUnlocked();
     // Wait for resume to actually complete
@@ -60,7 +60,7 @@ if (typeof window !== 'undefined') {
     if (_ctx?.state === 'running') {
       _unlocked = true;
       // Retroactively play click so first tap isn't silent
-      playFromPool(_clickPool, '/audio/click.wav', 0.3);
+      if (!document.querySelector('[data-room-audio]')) playFromPool(_clickPool, '/audio/click.wav', 0.3);
       window.removeEventListener('click', warmUp, true);
       window.removeEventListener('touchstart', warmUp, true);
       window.removeEventListener('keydown', warmUp, true);

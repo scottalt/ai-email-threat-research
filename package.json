@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-office.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
@@ -40,6 +40,8 @@
     "openai": "^6.25.0",
     "supabase": "^2.78.1",
     "tailwindcss": "^4",
-    "typescript": "5.9.3"
+    "three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
   }
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { RadioLine } from './RadioLine';
+
 import { useEffect, useState } from 'react';
 import type { RoundResult, GameMode } from '@/lib/types';
 import { XP_PER_CORRECT } from '@/lib/xp';
@@ -86,7 +88,7 @@ export function FeedbackCard({ result, streak, totalScore, onNext, questionNumbe
   const headlineGlow = '';
 
   return (
-    <div className="w-full max-w-sm lg:max-w-4xl px-4 pb-safe relative">
+    <div data-room-feedback="" className="w-full max-w-sm lg:max-w-4xl px-4 pb-safe relative">
       {showFlash && (
         <div
           className={`fixed inset-0 pointer-events-none z-50 ${
@@ -97,7 +99,7 @@ export function FeedbackCard({ result, streak, totalScore, onNext, questionNumbe
 
       <div className="anim-fade-in-up flex flex-col gap-4">
         {/* Two-column on desktop: left = result/score, right = email review */}
-        <div className="flex flex-col lg:flex-row gap-4">
+        <div data-columns="" className="flex flex-col lg:flex-row gap-4">
         {/* Left column: result + score */}
         <div className="flex flex-col gap-4 lg:w-[340px] lg:shrink-0">
         {/* Result header */}
@@ -154,6 +156,13 @@ export function FeedbackCard({ result, streak, totalScore, onNext, questionNumbe
           )}
         </div>
 
+        {mode === 'freeplay' && (
+          <RadioLine key={questionNumber} tone={correct ? 1.085 : 0.89} text={
+            correct
+              ? streakMilestone ? String(streak) + ' in a row? Keep that up.' : wasPhishing ? 'Nice catch. Quarantined.' : 'All clear. Let it through.'
+              : wasPhishing ? 'That one slipped through. Check the notes.' : 'False alarm. This one was clean.'
+          } />
+        )}
         {/* Score bar */}
         <div className="term-border bg-[var(--c-bg)] px-3 py-2 flex items-center justify-between text-sm font-mono">
           <span className="text-[var(--c-muted)]">TOTAL SCORE</span>
@@ -361,7 +370,7 @@ export function FeedbackCard({ result, streak, totalScore, onNext, questionNumbe
         </div>{/* end two-column wrapper */}
 
         <button
-          onClick={onNext}
+          data-room-key="" onClick={onNext}
           className="w-full py-4 term-border-bright text-[var(--c-primary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--c-primary)_15%,transparent)] transition-all anim-pulse-glow"
         >
           {questionNumber === total ? '[ VIEW RESULTS ]' : '[ NEXT TRANSMISSION ]'}

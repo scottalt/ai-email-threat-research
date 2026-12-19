@@ -39,6 +39,49 @@ test.describe('Freeplay Mode', () => {
       if (i < 9) await clickNext(page);
     }
   });
+
+  test.describe('Three.js dev preview', () => {
+    test.use({
+      viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+      contextOptions: { reducedMotion: 'reduce' },
+    });
+
+    test('Just Play completes and saves one Freeplay session', async ({ page }) => {
+      test.setTimeout(210_000);
+      const response = await page.request.head('/office/index.html');
+      test.skip(response.status() === 404, 'Office disabled for this deployment');
+      expect(response.ok()).toBe(true);
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.name));
+      await injectSession(page, supabaseUrl, user.accessToken, user.refreshToken);
+      await page.goto('/play?room=1&office=1');
+      const office = page.frameLocator('iframe[title="Threat Terminal office"]');
+      const tap = async (name: string) => office.getByRole('button', { name, exact: true }).tap({ timeout: 25_000 });
+      await expect(office.locator('[data-route=story]')).toBeVisible({ timeout: 80_000 });
+      await office.locator('[data-route=desk]').tap();
+      const ids: string[] = [];
+      page.on('request', request => {
+        if (new URL(request.url()).pathname === '/api/answers' && request.method() === 'POST') {
+          ids.push(request.postDataJSON().answer.sessionId);
+        }
+      });
+      await tap('START FREEPLAY   >');
+      for (let n = 0; n < 10; n++) {
+        await tap('2x LIKELY');
+        const checked = page.waitForResponse(r => new URL(r.url()).pathname === '/api/cards/check');
+        await tap('PHISHING');
+        expect((await checked).ok()).toBe(true);
+        await tap(n === 9 ? 'DEBRIEF   >' : 'NEXT MESSAGE   >');
+      }
+      await tap('RETURN TO TERMINAL');
+      await expect.poll(() => ids.length).toBe(10);
+      expect(new Set(ids).size).toBe(1);
+      expect(ids[0]).toBeTruthy();
+      await expect.poll(() => countAnswersBySession(ids[0], 'freeplay'), { timeout: 30_000 }).toBe(10);
+      await expect.poll(async () => !!(await getSession(ids[0]))?.completed_at, { timeout: 20_000 }).toBe(true);
+      expect(errors).toEqual([]);
+    });
+  });
 });
 
 test.describe('Freeplay Round Completion', () => {

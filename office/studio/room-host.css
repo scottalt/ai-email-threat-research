@@ -1,0 +1,14 @@
+﻿[data-room] > [data-room-canvas]{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden}
+[data-room=ready]:not(.flat) > [data-room-canvas]{visibility:visible}
+[data-room=ready]:not(.flat) > [data-display]{
+ position:absolute;isolation:isolate;overflow:hidden;border-radius:4.6% / 7%;
+ background:radial-gradient(ellipse,#12271f,#020b09)
+}
+[data-room=ready]:not(.flat) > [data-display] > .raster{height:100%;overflow:auto;filter:var(--tube-filter,none)}
+[data-room=ready]:not(.flat) > [data-display]::after{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background:var(--optics,none) center/100% 100% no-repeat,
+ repeating-linear-gradient(transparent 0 1px,#0002 2px,transparent 2.5px);
+ box-shadow:inset 0 0 18px 3px #000b
+}
+[data-room].flat > [data-display]{width:100%!important;height:100%!important;position:static!important}
