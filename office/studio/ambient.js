@@ -1,6 +1,8 @@
 // A stereo rain bed with individual resonant drops, synthesized once per session.
-export function ambience(ctx) {
- const rate=ctx.sampleRate, buffer=ctx.createBuffer(2,rate*11,rate)
+let bed
+export function prepareRain(){
+ if(bed)return bed
+ const rate=44100, buffer=new AudioBuffer({numberOfChannels:2,length:rate*11,sampleRate:rate})
  for(let channel=0;channel<2;channel++){
   const samples=buffer.getChannelData(channel)
   let slow=0,mid=0
@@ -19,6 +21,11 @@ export function ambience(ctx) {
    }
   }
  }
+ bed=buffer
+ return bed
+}
+export function ambience(ctx) {
+ const buffer=prepareRain()
  const rain=ctx.createBufferSource(),volume=ctx.createGain()
  rain.buffer=buffer;rain.loop=true
  volume.gain.value=0

@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { createContext, useEffect, useRef, useState } from 'react';
+import styles from './OfficeBoot.module.css';
 import type { SafeDealCard } from '@/lib/card-utils';
 import type { RoundResult } from '@/lib/types';
 
@@ -27,17 +28,52 @@ type OfficeWindow = Window & {
   command?: (action: string, value?: number) => void;
 };
 
+export function OfficeBoot({ text = 'Connecting to the workstation', amount = 4, skip }: {
+  text?: string;
+  amount?: number;
+  skip?: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return <dialog ref={dialog} className={styles.boot} aria-label="Starting Threat Terminal"
+    onCancel={event => event.preventDefault()}>
+    <div>
+      <small tabIndex={-1}>TT-86 &nbsp; / &nbsp; NIGHT DESK</small>
+      <strong>THREAT <span>TERMINAL</span></strong>
+      <div className={styles.track}><i style={{ transform: `scaleX(${amount / 100})` }} /></div>
+      <p role="status">{text}</p>
+      {skip && <button type="button" onClick={skip}>Use Classic view</button>}
+    </div>
+  </dialog>;
+}
+
 // The original office owns the camera and computer. The mounted Game is the
 // only owner of a deal, confidence timing, answers, checks and finalization.
-export function Office({ frame, confidence, turn, reader, resume, access }: {
+export function Office({ frame, confidence, turn, reader, classic, resume, access }: {
   access: boolean;
   resume: 'desk' | 'story' | null;
   frame: DisplayFrame | null;
   confidence: number;
   turn: (value: number) => void;
   reader: () => void;
+  classic: () => void;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const [boot, setBoot] = useState({ text: 'Loading the workstation', amount: 8 });
+  useEffect(() => {
+    const host = ref.current!;
+    const update = () => {
+      const data = host.contentDocument?.body?.dataset;
+      if (data?.bootText) setBoot({ text: data.bootText, amount: Number(data.bootAmount) });
+    };
+    window.addEventListener('office-progress', update);
+    update();
+    return () => window.removeEventListener('office-progress', update);
+  }, []);
   // Keep the iframe URL stable through authentication. Only the gameplay
   // frame leaves React. The email, OTP and account controls stay in this page.
   const [source] = useState(() => '/office/index.html?host=1' +
@@ -91,7 +127,8 @@ export function Office({ frame, confidence, turn, reader, resume, access }: {
   useEffect(() => {
     const host = ref.current!;
     const fail = () => {
-      if (!(host.contentWindow as OfficeWindow)?.terminal) reader();
+      if (!(host.contentWindow as OfficeWindow)?.terminal ||
+          host.contentDocument?.body?.dataset.bootAmount !== '100') reader();
     };
     const timeout = window.setTimeout(fail, 45000);
     host.addEventListener('error', fail);
@@ -145,6 +182,9 @@ export function Office({ frame, confidence, turn, reader, resume, access }: {
       delete screen.command;
     };
   }, [frame, confidence, reader, turn]);
-  return <iframe ref={ref} src={source} inert={access} aria-hidden={access || undefined} title="Threat Terminal office"
-    style={{position:'fixed', inset:0, width:'100%', height:'100dvh', background:'#06100f', border:0, zIndex:120}} />;
+  return <>
+    {boot.amount < 100 && <OfficeBoot {...boot} skip={classic} />}
+    <iframe data-office-room="" ref={ref} src={source} inert={access} aria-hidden={access || undefined} title="Threat Terminal office"
+    style={{position:'fixed', inset:0, width:'100%', height:'100dvh', background:'#06100f', border:0, zIndex:120}} />
+  </>;
 }

@@ -64,6 +64,14 @@ body {
   z-index: 9998;
 }
 
+/* The Three.js cabinet renders its own phosphor effect on the glass. */
+.crt-active:has([data-office-room]) { animation: none; }
+.crt-active:has([data-office-room])::before,
+.crt-active:has([data-office-room])::after,
+.crt-active:has([data-office-room]) > .scanline-sweep {
+  display: none;
+}
+
 /* Phosphor glow — adapts to theme */
 .glow {
   text-shadow: 0 0 6px color-mix(in srgb, var(--c-primary) 95%, transparent), 0 0 16px color-mix(in srgb, var(--c-primary) 60%, transparent), 0 0 40px color-mix(in srgb, var(--c-primary) 20%, transparent);

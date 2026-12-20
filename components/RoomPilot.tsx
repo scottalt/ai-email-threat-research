@@ -345,7 +345,7 @@ export function RoomPilot({ children, access }: {
           if (officeRequested()) backToOffice();
           else { setInClassic(false); cancelled.current = false; retry(n => n + 1); }
         }}>Back to office</button>}
-      {native && <Office access={access} resume={resume} frame={access ? null : frame} confidence={setting} turn={turn} reader={reader} />}
+      {native && <Office access={access} resume={resume} frame={access ? null : frame} confidence={setting} turn={turn} reader={reader} classic={classic} />}
       <div ref={game} aria-hidden={(!access && native && !study && !panel) || undefined} className={styles.game} inert={opening || sleeping}>
         {panel && <div className={styles.panelBar}>
           <b>{frame?.mode === 'h2h' ? 'PvP' : frame?.mode === 'daily' ? 'DAILY' : 'DEADLOCK'}</b>

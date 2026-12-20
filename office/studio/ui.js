@@ -21,7 +21,7 @@ if(hosted)window.terminal={draw:(data,c)=>{
 }}
 import './glass.css'
 import {bindDevices} from './devices.js'
-import {ambience,switchSound,syllable} from './ambient.js'
+import {ambience,prepareRain,switchSound,syllable} from './ambient.js'
 import {hardware} from './controls.js'
 // This build receives only the current card from Game.
 const mail=[]
@@ -613,6 +613,11 @@ document.body.classList.toggle('reduce',s.reduce)
 loader.querySelectorAll('.emblem').forEach(node=>node.innerHTML=art)
 const signal=loader.querySelector('.signal')
 function progress(text,amount){
+ if(hosted){
+  document.body.dataset.bootText=text
+  document.body.dataset.bootAmount=amount
+  parent.dispatchEvent(new Event('office-progress'))
+ }
  loader.querySelector('.startup span').textContent=signal.textContent=text
  loader.style.setProperty('--progress',amount+'%')
 }
@@ -633,18 +638,42 @@ function explain(title,text){
 loader.querySelector('#instructions').onclick=()=>explain('How it works','Read each email and inspect the sender and link destinations. Choose your confidence, then mark the email as phishing or legitimate. Higher confidence puts more points at stake. After each call, SIGINT explains what gave the message away.')
 loader.querySelector('#about-study').onclick=()=>explain('About the research','Threat Terminal studies how people recognize AI-generated phishing. Which clues do you trust when the spelling and grammar look right? This preview uses practice emails. Your answers stay on this device and are excluded from the study.')
 try{
- progress('Loading the workstation...',15)
- const {createScene}=await import('./scene.js')
+ const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ progress('Loading the workstation',15)
+ const writing=document.fonts.load('600 24px Field').catch(()=>{})
+ const workstation=import('./scene.js')
+ await paint()
+ try{prepareRain()}catch{}
+ progress('Preparing the desk',24)
+ const {createScene}=await workstation
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- progress('Building the room...',35)
+ progress('Building the room',35)
+ await paint()
  scene=createScene(document.querySelector('canvas'),el)
- await scene.prepare(text=>progress(text,76))
+ progress('Loading textures and reflections',44)
+ await scene.prepare(text=>progress(text,text.startsWith('Setting')?53:61))
+ progress('Calibrating the monitor',68)
+ await paint()
+ await scene.prepareDisplay()
+ if(hosted&&!new URLSearchParams(location.search).has('resume')){
+  progress('Setting up the office',75)
+  await new Promise(resolve=>{
+   // A busy browser must still reach sign-in. Continue unfinished work
+   // in idle time until the player actually chooses a shift.
+   const limit=setTimeout(resolve,6500)
+   scene.preloadOffice((text,n)=>{if(loader.isConnected)progress(text,n)},()=>{
+    clearTimeout(limit)
+    resolve()
+   })
+  })
+ }
+ await Promise.race([writing,new Promise(resolve=>setTimeout(resolve,300))])
 }catch(error){
  console.warn('Using compact display',error)
  scene?.dispose();scene=null;document.body.classList.add('flat')
 }
 refreshRoom()
-progress(scene?'Workstation ready':'Compact display ready',100)
+progress(scene?'Workstation ready':'Compact display ready',98)
 if(entry){
  if(scene){
   el.querySelector('.raster').innerHTML='<div class="station">'+art+'<strong>INCOMING MAIL</strong><small>10 MESSAGES WAITING</small></div>'
@@ -663,7 +692,7 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
  document.body.dataset.access=''
  scene.setHardware(true,1)
  scene.setView('access',true)
- scene.preloadOffice()
+ progress('Sign in',100)
  const lost=()=>{
   el.removeAttribute('data-access-ready')
   parent.dispatchEvent(new Event('office-glass'))
@@ -684,8 +713,7 @@ if(hosted&&scene){
   document.body.dataset.route=resumeShift
   mystery=resumeShift==='story'
  }else{
-  // Returning players skip login. Use their time at the chooser as well.
-  scene.preloadOffice()
+  progress('Choose your shift',100)
   mystery=await choosePath()
  }
  scene.beginShift()
@@ -724,6 +752,7 @@ if(hosted&&!scene){
 
 if(hosted&&scene){
  scene.endShift()
+ progress('Workstation ready',100)
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  document.getElementById('shift-transition')?.remove()
 }

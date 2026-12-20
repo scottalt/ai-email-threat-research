@@ -4,12 +4,9 @@ import {caseScreen,relay,shiftLog} from './relay.js'
 ﻿/* An illuminated texture on the original cabinet mesh. All hit tests use the
    actual glass UVs. No session data, scoring or deal generation lives here. */
 export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, firstShift, mystery }) {
-  const surface = document.createElement('canvas')
-  surface.width = 2000
-  surface.height = 1300
+  const {surface,tube} = scene.mountDisplay()
   const c = surface.getContext('2d', { alpha: false })
   c.scale(2, 2)
-  const tube = scene.mountDisplay(surface)
   const green = '#9bffbe',
     ice = '#e0f9e9',
     muted = '#94bfb2',

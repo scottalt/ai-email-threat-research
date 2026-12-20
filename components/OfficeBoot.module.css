@@ -1,0 +1,20 @@
+.boot {
+  position: fixed; inset: 0; margin: 0; width: 100vw; height: 100dvh;
+  max-width: none; max-height: none; border: none; padding: 0;
+  background: radial-gradient(ellipse at center,#12332d,#06110f 62%,#020807);
+  color: #daeee2; font: 14px/1.5 var(--font-geist-mono),monospace;
+}
+.boot[open] { display:grid; place-items:center }
+.boot::backdrop { background:#06110f }
+.boot > div { width:min(82vw,440px) }
+.boot small { color:#a3bfb3; letter-spacing:.18em }
+.boot strong { display:block; font-size:clamp(20px,7vw,38px); letter-spacing:-.05em; margin:8px 0 22px }
+.boot span { color:#98ffba; text-shadow:0 0 20px #70ffab52 }
+.track { height:9px; background:#244539; mask:repeating-linear-gradient(90deg,black 0 8px,transparent 8px 11px) }
+.track i { display:block; height:100%; background:#98ffba; transform-origin:left; transition:transform .3s ease-out }
+.boot p { margin:14px 0; color:#bbd7cb }
+.boot p::after { content:''; display:inline-block; margin-left:8px; width:7px; height:13px; background:#98ffba; animation:blink 1s steps(2) infinite }
+.boot button { color:#a3bfb3; text-decoration:underline; text-underline-offset:4px; padding:12px 0; cursor:pointer }
+.boot button:hover,.boot button:focus-visible { color:#fff }
+@keyframes blink { 50% { opacity:0 } }
+@media (prefers-reduced-motion:reduce) { .boot p::after { animation:none } .track i { transition:none } }

@@ -655,10 +655,11 @@ export function createScene(canvas,screen,root=document.body){
  }
  // Generate the same objects used by open(), yielding between desk props.
  // Only the visual assets are prepared; no story events or input handlers.
- function* warmOffice(){
+ function* warmOffice(status){
   let room
   while(!(room=tools.buildBatch()))yield
   yield
+  status('Preparing office lighting',86)
   // Compile the extra lighting variants, then hide the group again before
   // any visible frame. Three collects lights synchronously in compileAsync.
   let compiled
@@ -667,6 +668,7 @@ export function createScene(canvas,screen,root=document.body){
   finally{room.visible=false}
   compiled.catch(()=>{}) // normal rendering will retry on entry
   yield
+  status('Finishing the room',93)
   const maps=new Set()
   // Keep close-up evidence textures off the GPU until inspected.
   for(const child of room.children)child.traverseVisible(object=>{
@@ -681,9 +683,9 @@ export function createScene(canvas,screen,root=document.body){
   }
  }
  let cancelPreload
- function preloadOffice(){
+ function preloadOffice(status,done){
   if(!tools||disposed||cancelPreload)return
-  const work=warmOffice()
+  const work=warmOffice(status)
   let id,stopped=false,quietUntil=0
   // No field contents cross into the room. Let the player finish typing.
   const pause=()=>{quietUntil=performance.now()+300}
@@ -703,6 +705,7 @@ export function createScene(canvas,screen,root=document.body){
      if(work.next().done){
       parent.removeEventListener('office-input',pause)
       performance.mark('office-preloaded')
+      done()
       return
      }
     }while(performance.now()-start<4&&(!deadline||deadline.timeRemaining()>3))
@@ -710,6 +713,7 @@ export function createScene(canvas,screen,root=document.body){
    }catch(error){
     parent.removeEventListener('office-input',pause)
     console.warn('Office warm-up stopped',error)
+    done()
    }
   }
   cancelPreload=()=>{
@@ -721,8 +725,31 @@ export function createScene(canvas,screen,root=document.body){
   }
   schedule()
  }
+ let display
  return {
   preloadOffice,
+  async prepareDisplay(){
+   const surface=document.createElement('canvas')
+   surface.width=2000
+   surface.height=1300
+   const ctx=surface.getContext('2d',{alpha:false})
+   ctx.fillStyle='#061513'
+   ctx.fillRect(0,0,surface.width,surface.height)
+   const tube=this.createDisplay(surface)
+   display={surface,tube}
+   renderer.initTexture(tube.image)
+   const previous=crt.material
+   let compiled
+   try{
+    crt.material=tube.material
+    compiled=renderer.compileAsync(scene,camera)
+   }finally{crt.material=previous}
+   await compiled
+  },
+  mountDisplay(){
+   display.tube.activate()
+   return display
+  },
   // Title, power, camera and tube updates used to submit separate full room
   // renders before the browser could show even one of those frames.
   beginShift(){cancelPreload?.();switching=true;cancelAnimationFrame(frame)},
@@ -731,7 +758,7 @@ export function createScene(canvas,screen,root=document.body){
    cancelAnimationFrame(frame)
    draw(performance.now())
   },
-  mountDisplay(surface){
+  createDisplay(surface){
   const ray=new T.Raycaster(),coords=new T.Vector2()
   const image=new T.CanvasTexture(surface)
   image.colorSpace=T.SRGBColorSpace
@@ -753,15 +780,16 @@ export function createScene(canvas,screen,root=document.body){
     }`
   })
   // The standing and seated cameras share the same live phosphor texture.
-  crt.userData.liveMaterial=material
   const refresh=()=>{
     crt.material=powered?material:glass
     material.uniforms.shine.value=glass.map
     image.needsUpdate=true
     if(still()&&!root.classList.contains('flat'))paintRoom()
   }
-  refresh()
-  return {refresh,hit(x,y){
+  return {material,image,activate(){
+   crt.userData.liveMaterial=material
+   refresh()
+  },refresh,hit(x,y){
    const r=canvas.getBoundingClientRect()
    coords.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height)
    ray.setFromCamera(coords,tools?.camera(camera)??camera)
@@ -788,6 +816,7 @@ export function createScene(canvas,screen,root=document.body){
   view=next;from=zoom;start=performance.now()-(instant&&next!=='intro'?800:0);draw(performance.now())
  },dispose(){
   cancelPreload?.()
+  display?.tube.dispose()
   if(pendingFrame)gpu.deleteSync(pendingFrame)
   cancelAnimationFrame(liftFrame)
   if(blinds)blinds.onkeydown=blinds.onclick=blinds.onpointerdown=blinds.onpointermove=blinds.onpointerup=blinds.onpointercancel=blinds.onlostpointercapture=null

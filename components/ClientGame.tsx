@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { usePlayer } from '@/lib/usePlayer';
 import { officeRequested, roomRequested } from '@/lib/room-preview';
+import { OfficeBoot } from './Office';
 import { RoomPilot } from './RoomPilot';
 import dynamic from 'next/dynamic';
 
@@ -20,7 +21,7 @@ function GameEntry() {
     setSession({ ready, key: session.key + (ready ? 0 : 1) });
   }
   if (!roomRequested()) return <Game />;
-  if (loading) return null;
+  if (loading) return officeRequested() ? <OfficeBoot /> : null;
   if (!profile?.displayName && !officeRequested()) return <Game />;
   return <RoomPilot key={session.key} access={!ready}>{report => <Game onRoomView={report} />}</RoomPilot>;
 }
