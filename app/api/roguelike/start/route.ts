@@ -12,7 +12,7 @@ import {
 } from '@/lib/roguelike';
 import { generateOperationName } from '@/lib/roguelike-operations';
 import { assignGimmicks } from '@/lib/roguelike-gimmicks';
-import { buildHand } from '@/lib/roguelike-incidents';
+import { buildHand, evidenceFor } from '@/lib/roguelike-incidents';
 import { hasUpgrade } from '@/lib/roguelike-upgrades';
 import type { UpgradeId } from '@/lib/roguelike-upgrades';
 import type { Card } from '@/lib/types';
@@ -254,6 +254,7 @@ export async function POST() {
       from: c.from,
       subject: c.subject,
       body: c.body,
+      evidence: evidenceFor(c),
     }));
 
     return NextResponse.json({

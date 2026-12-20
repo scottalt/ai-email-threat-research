@@ -9,6 +9,7 @@ import { RoguelikeUpgrades } from './RoguelikeUpgrades';
 import { RoguelikeFeedback } from './RoguelikeFeedback';
 import { RoguelikeWager } from './RoguelikeWager';
 import { RoguelikeFloorIntro } from './RoguelikeFloorIntro';
+import { Incident } from './Deadlock';
 import { RoguelikeCardDisplay } from './RoguelikeCardDisplay';
 import type { UpgradeId } from '@/lib/roguelike-upgrades';
 import { useSigint } from '@/lib/SigintContext';
@@ -21,6 +22,7 @@ import type { GimmickId, PerkId, CardModifier } from '@/lib/roguelike';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface SafeCard {
+  evidence?: { prompt: string; options: string[] };
   _idx: number;
   type: string;
   from: string;
@@ -115,6 +117,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const [cardIndex, setCardIndex] = useState(0);
 
   // ── Shop state ──
+  const [evidence, setEvidence] = useState<string | null>(null);
   const [breach, setBreach] = useState(false);
   const [sweepResult, setSweepResult] = useState<'won' | 'missed' | null>(null);
   const [shopPerks, setShopPerks] = useState<PerkId[]>([]);
@@ -436,6 +439,8 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       timeFromRenderMs,
     };
 
+    if (currentCard.evidence && evidence) bodyPayload.evidence = evidence;
+
     // Include wager if in confidence mode
     if (isConfidence && wager > 0) {
       bodyPayload.wager = wager;
@@ -639,6 +644,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       }
 
       setSweepResult(data.sweepResult ?? null);
+      setEvidence(null);
       setFeedbackData(data);
       setPendingAnswer(null);
       setPhase('feedback');
@@ -1178,6 +1184,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   if (phase === 'floor-intro') {
     return (
       <RoguelikeFloorIntro
+        breach={breach}
         floor={floor}
         gimmick={floorIntroGimmick}
         secondaryGimmick={secondaryGimmick}
@@ -1303,7 +1310,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const redFlashClass = wrongShake ? 'anim-red-flash' : '';
 
   return (
-    <div className={`flex flex-col gap-4 w-full max-w-md mx-auto p-4 font-mono anim-fade-in-up ${phase === 'floor' ? shakeClass : ''}`}>
+    <div className={`flex flex-col w-full ${currentCard.evidence ? 'max-w-2xl gap-2 p-2' : 'max-w-md gap-4 p-4'} mx-auto font-mono anim-fade-in-up ${phase === 'floor' ? shakeClass : ''}`}>
       {/* HUD */}
       <RoguelikeHUD
         floor={floor}
@@ -1332,14 +1339,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       {/* Card display */}
       {phase === 'floor' && (
         <>
-          {currentAssignment?.cardId === `incident-${floor}` && (
-            <div className="term-border p-3 text-xs text-[var(--c-secondary)]">
-              <strong className="block tracking-wider text-[var(--c-primary)]">
-                BOSS · {breach ? 'BREACH' : 'PATROL'} · +{breach ? BREACH_BONUS : BOSS_BONUS} INTEL · {breach ? '2 LIVES' : '1 LIFE'} AT RISK
-              </strong>
-              SIGINT // Trust the two log entries. Classify only the latest request. A verified sender can be compromised.
-            </div>
-          )}
+          {currentCard.evidence ? (
+            <Incident title={currentCard.subject} body={currentCard.body} breach={breach}
+              bonus={breach ? BREACH_BONUS : BOSS_BONUS} check={currentCard.evidence}
+              pick={evidence} choose={setEvidence} />
+          ) : (
           <RoguelikeCardDisplay
             card={currentCard}
             cardIndex={cardIndex}
@@ -1355,7 +1359,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
             timerProgress={timerActive && timerDurationMs > 0 ? timerProgress : null}
             timerColor={getTimerColor(timerProgress)}
             cardClassName={redFlashClass}
-          />
+          />)}
 
           {/* Answer buttons — phishing left, legit right (matches main game) */}
           <div data-verdict="" className="flex gap-3">

@@ -83,7 +83,7 @@ export function RoguelikeResult({
 
   // Animated score counter — 0 → finalScore over 1.2s, ease-out cubic
   useEffect(() => {
-    if (finalScore === 0) { setDisplayScore(0); return; }
+    let frame = 0;
     const duration = 1200;
     const startTime = performance.now();
     function tick(now: number) {
@@ -91,10 +91,10 @@ export function RoguelikeResult({
       const progress = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
       setDisplayScore(Math.round(eased * finalScore));
-      if (progress < 1) requestAnimationFrame(tick);
+      if (progress < 1 && finalScore !== 0) frame = requestAnimationFrame(tick);
     }
-    const timer = setTimeout(() => requestAnimationFrame(tick), 200);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => { frame = requestAnimationFrame(tick); }, 200);
+    return () => { clearTimeout(timer); cancelAnimationFrame(frame); };
   }, [finalScore]);
 
   const accuracy = cardsAnswered > 0

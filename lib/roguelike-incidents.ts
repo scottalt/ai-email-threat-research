@@ -61,3 +61,27 @@ export function buildHand(pool: Card[], floor: number, seen: string[], breach = 
   assignments.push({ cardId: id, modifiers: [] });
   return { cards, assignments };
 }
+
+type Check = [prompt: string, options: string[], answer: string];
+const checks: Record<string, Check> = {
+  'Ghost Badge': ['How can badge 61 be reissued?', ['By phone', 'In person', 'By email'], 'In person'],
+  'Paper Trail': ['Which account did the vendor confirm?', ['3812', '3182', '3821'], '3812'],
+  'Cold Storage': ['What can Delta do with archive K?', ['Delete', 'Edit', 'Read only'], 'Read only'],
+  'Echo Chamber': ['What did the technician book?', ['Remote login', 'Desk visit', 'MFA reset'], 'Desk visit'],
+  'Last Signal': ['Which node can resume?', ['B only', 'B and D', 'D only'], 'D only'],
+  'Mirror Ledger': ['Which wire is cleared for payment?', ['28', '82', 'Both'], '28'],
+  'Night Courier': ['What may W collect?', ['Drives', 'Empty cases', 'Both'], 'Empty cases'],
+  'Twin Keys': ['Which identity received an extension?', ['Both', '405', '450'], '450'],
+  'Zero Hour': ['Who may receive the counts?', ['Internal Audit', 'External team', 'Both'], 'Internal Audit'],
+};
+
+export function evidenceFor(card: Card) {
+  const check = card.subject && checks[card.subject];
+  if (!card.id.startsWith('incident-') || !check || !Array.isArray(check)) return;
+  const [prompt, options] = check;
+  return { prompt, options };
+}
+
+export function evidenceAnswer(card: Card) {
+  return card.subject ? checks[card.subject]?.[2] : undefined;
+}

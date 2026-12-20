@@ -12,6 +12,7 @@ export const INTEL_SPEED_BONUS = 2;
 export const INTEL_SPEED_THRESHOLD_MS = 5000;
 export const INTEL_STREAK_BONUS = 2;
 export const INTEL_STREAK_MIN = 3;
+export const EVIDENCE_BONUS = 5;
 export const BOSS_BONUS = 5;
 export const BREACH_BONUS = 20;
 export const SWEEP_COST = 5;

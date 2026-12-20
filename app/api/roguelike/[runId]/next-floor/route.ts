@@ -9,7 +9,7 @@ import {
   ROGUELIKE_CARDS_PER_FLOOR,
   ROGUELIKE_SESSION_TTL,
 } from '@/lib/roguelike';
-import { buildHand } from '@/lib/roguelike-incidents';
+import { buildHand, evidenceFor } from '@/lib/roguelike-incidents';
 import { hasSynergy } from '@/lib/roguelike-perks';
 import type { Card } from '@/lib/types';
 
@@ -166,6 +166,7 @@ export async function POST(
       from: c.from,
       subject: c.subject,
       body: c.body,
+      evidence: evidenceFor(c),
     }));
 
     return NextResponse.json({

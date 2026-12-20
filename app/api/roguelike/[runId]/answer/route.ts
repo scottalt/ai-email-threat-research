@@ -1,3 +1,4 @@
+import { evidenceAnswer } from '@/lib/roguelike-incidents';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
@@ -13,7 +14,7 @@ import {
   INTEL_STREAK_BONUS,
   INTEL_STREAK_MIN,
   INTEL_FLOOR_CLEAR,
-  SWEEP_REWARD, BOSS_BONUS, BREACH_BONUS,
+  SWEEP_REWARD, EVIDENCE_BONUS, BOSS_BONUS, BREACH_BONUS,
   INTEL_WRONG,
   INTEL_WAGER_MULTIPLIER,
   INTEL_WAGER_OPTIONS,
@@ -163,6 +164,11 @@ export async function POST(
     // ── Update lives and deaths ──
     const boss = currentCardId === 'incident-' + state.currentFloor && cardIndex === ROGUELIKE_CARDS_PER_FLOOR - 1;
     const bossBonus = boss && correct ? (state.breachRoute ? BREACH_BONUS : BOSS_BONUS) : 0;
+    const key = boss ? evidenceAnswer(card) : undefined;
+    const evidenceBonus = correct && key && body.evidence === key ? EVIDENCE_BONUS : 0;
+    const evidenceNote = !key || !body.evidence ? '' : evidenceBonus
+      ? `Evidence verified (+${evidenceBonus} Intel). `
+      : body.evidence === key ? 'Evidence matched, verdict missed. ' : `Evidence missed. Verified: ${key}. `;
     let newLives = state.lives;
     let newDeaths = state.deaths;
 
@@ -262,7 +268,7 @@ export async function POST(
     } else if (floorComplete) {
       // Floor completed — award floor clear intel bonus
       const floorClearBonus = INTEL_FLOOR_CLEAR[Math.min(state.currentFloor, INTEL_FLOOR_CLEAR.length - 1)] ?? 10;
-      newIntelFinal = newIntel + bossBonus + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
+      newIntelFinal = newIntel + bossBonus + evidenceBonus + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
       newFloorsCleared = state.floorsCleared + 1;
 
       // FIELD_MEDIC upgrade: heal 1 life on floor clear (if below max)
@@ -304,7 +310,7 @@ export async function POST(
       correct,
       isPhishing: card.isPhishing,
       explanation: boss
-        ? (correct ? `Boss contained (+${bossBonus} Intel). ` : 'Boss escaped. ') + card.explanation
+        ? (correct ? `Boss contained (+${bossBonus} Intel). ` : 'Boss escaped. ') + evidenceNote + card.explanation
         : card.explanation,
       technique: card.technique ?? null,
       cardScore,

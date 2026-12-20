@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import styles from './Deadlock.module.css';
 import { BOSS_BONUS, BREACH_BONUS, SWEEP_COST, SWEEP_REWARD, PERK_DEFS, GIMMICK_DEFS } from '@/lib/roguelike';
 import type { PerkId, GimmickId } from '@/lib/roguelike';
 import { playClick, playPerkBuy } from '@/lib/sounds';
@@ -189,13 +190,14 @@ export function RoguelikePerkShop({
       </div>
 
       {/* Skip / Continue button */}
-      <fieldset disabled={!armed || leaving || !!buying} className="grid grid-cols-2 gap-2 text-xs">
+      <fieldset disabled={!armed || leaving || !!buying} className={`${styles.routes} grid grid-cols-2 gap-2 text-xs`}>
         <legend className="mb-2 tracking-widest text-[var(--c-secondary)]">FLOOR {floor + 2} · CHOOSE A ROUTE</legend>
         {[false, true].map(risk => (
           <label key={String(risk)} className={`term-border p-3 cursor-pointer ${risk === breach ? 'text-[var(--c-primary)] bg-current/5' : 'text-[var(--c-secondary)]'}`}>
             <strong className="block mb-1 tracking-wider">
               <input type="radio" name="route" checked={breach === risk} onChange={() => setBreach(risk)} /> {risk ? 'BREACH' : 'PATROL'}
             </strong>
+            {risk && lives <= 2 && <span className="block text-orange-300">Lethal without shield</span>}
             {risk ? `Elite deck · +${BREACH_BONUS} Intel for the boss. Miss costs 2 lives.` :
               `Standard deck · +${BOSS_BONUS} Intel for the boss. Miss costs 1 life.`}
           </label>
