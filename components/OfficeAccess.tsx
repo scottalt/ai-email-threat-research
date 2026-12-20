@@ -14,8 +14,7 @@ export function OfficeAccess({ setup, ...auth }: Props) {
     setLogin(true);
   }
   return (
-    <section className={styles.desk} aria-label="Threat Terminal"
-      onInputCapture={() => window.dispatchEvent(new Event('office-input'))}>
+    <section className={styles.desk} aria-label="Threat Terminal">
       <div className={styles.screen}>
         <div className={styles.content}>
           <header><span>TT-86 / NIGHT DESK</span><i /> {setup ? 'PROFILE' : login ? 'SIGN IN' : 'SIGINT'}</header>
