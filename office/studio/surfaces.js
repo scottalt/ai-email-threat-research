@@ -31,14 +31,18 @@ export function surfaces(scene,refresh){
   textures.push(lightMap)
   return {lightMap,lightMapIntensity:.5}
  }
- let timber, plaster
+ let timber, plaster, paint, carpet, hide
  function wornWood(){
   return timber??=high?material('walnut',1,1,.46,Math.PI/2):materialFallback
  }
  const materialFallback=material('wood_table_001',1.35,2.8,.75,Math.PI/2)
- const paint=material('painted_plaster_wall',3,2,.62)
+ // The seated camera sees none of these. Start their downloads with
+ // the walkable room so they cannot delay the initial loading manager.
+ function paintedWall(){
+  return paint??=material('painted_plaster_wall',3,2,.62)
+ }
  function scannedPlaster(){
-  return plaster??=high?material('Plaster007',1.85,1.08,.55):paint
+  return plaster??=high?material('Plaster007',1.85,1.08,.55):paintedWall()
  }
  scene.environmentIntensity=.16
  const env=new HDRLoader(manager).load(studio,t=>{t.mapping=T.EquirectangularReflectionMapping;scene.environment=t})
@@ -47,10 +51,10 @@ export function surfaces(scene,refresh){
  textures.push(city)
  // Fabric Pattern 07, Poly Haven, CC0 https://polyhaven.com/a/fabric_pattern_07
  return {city,
-  carpet:material('dirty_carpet',3.5,3.5,.88),
+  get carpet(){return carpet??=material('dirty_carpet',3.5,3.5,.88)},
   panel:material('blue_metal_plate',1,1,.39),
-  hide:material('fabric_leather_02',1,1,.55),
-  plaster:paint,scannedPlaster,
+  get hide(){return hide??=material('fabric_leather_02',1,1,.55)},
+  get plaster(){return paintedWall()},scannedPlaster,
   cloth:material('fabric_pattern_07',3,3,.48),wood:materialFallback,wornWood,bounce,
   wall:material('grey_plaster_02',5,3,.56),
   leather:material('brown_leather',1,1,.54),

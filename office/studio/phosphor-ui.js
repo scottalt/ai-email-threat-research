@@ -3,7 +3,7 @@ import {halfway,opening,reaction} from './companion.js'
 import {caseScreen,relay,shiftLog} from './relay.js'
 ﻿/* An illuminated texture on the original cabinet mesh. All hit tests use the
    actual glass UVs. No session data, scoring or deal generation lives here. */
-export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, firstShift, mystery }) {
+export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, firstShift, mystery, changeShift }) {
   const {surface,tube} = scene.mountDisplay()
   const c = surface.getContext('2d', { alpha: false })
   c.scale(2, 2)
@@ -292,7 +292,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       if(firstShift||details)briefing()
       else skyline()
       if(mystery&&!details&&!firstShift)key('QUEST LOG / INVENTORY',645,242,285,52,()=>window.dispatchEvent(new Event('case-notes')),green)
-      if(mystery&&!details&&!firstShift)key('BACK TO DESK',645,304,285,52,()=>location.replace('/office/index.html?host=1'),muted)
+      if(mystery&&!details&&!firstShift)key('BACK TO DESK',645,304,285,52,()=>changeShift(false),muted)
       if(mystery&&!details&&!firstShift&&relay.ending)key(relay.closed?'CASE 06 / CLOSED':'THE LAST CALL',645,117,285,52,()=>{caseView=relay.closed?8:6},gold)
       if(mystery&&!details&&!firstShift)key(relay.ending?'FINAL TAPE':relay.tape?'SHIFT LOG / TAPE':'SHIFT LOG / '+Math.min(30,state.progress)+' OF 30',645,181,285,52,()=>{caseView=4},ice)
       if(mystery&&!relay.ending&&!details&&!firstShift){
@@ -305,7 +305,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         const study=state.progress<30
         key(study?'RESEARCH MODE   >':'START FREEPLAY   >',52,421,595,77,()=>action(study?'study':'start'),green,true)
         key('ALL OPTIONS',663,421,284,77,()=>{firstShift=false})
-        key('BACK TO DESK',619,519,328,55,()=>location.replace('/office/index.html?host=1'),muted)
+        key('BACK TO DESK',619,519,328,55,()=>changeShift(false),muted)
         key('QUEST LOG',52,519,235,55,()=>window.dispatchEvent(new Event('case-notes')))
         key('REPLAY SIGINT',298,519,308,55,()=>speak('M never signed out. Read the mail, set your confidence, then make your call.'))
         text(state.dealError||'DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,state.dealError?gold:muted,'center')
@@ -322,7 +322,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         ]
         modes.forEach(([label,id,at,color],i)=>{
           const x = 52 + i*226
-          if(state.progress >= at) key(label,x,513,217,61,()=>id==='shift'?location.replace('/office/index.html?host=1&explore=1'):action(id),color)
+          if(state.progress >= at) key(label,x,513,217,61,()=>id==='shift'?changeShift(true):action(id),color)
           else text(label+' / '+at,x+108,551,19,muted,'center',209)
         })
         text(state.dealError||(mystery?'CASE 06   /   RETURN TO THE DESK ANYTIME':'Office mystery optional. Classic View skips 3D on this device.'),500,605,16,state.dealError?gold:muted,'center')
@@ -523,7 +523,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     sync()
   }
   function activate(k) {
-    if (!crt.on || !k) return
+    if (!crt.on || !k || document.querySelector('#paths,#office-wait[open],#shift-transition')) return
     clickFx()
     if(k.name!=='ASK SIGINT')clearTimeout(nudge)
     k.run()
@@ -653,5 +653,13 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     if(state){draw();sync()}
   })
   document.fonts.ready.then(draw)
-  return { draw: update, lead:()=>state?.phase==='start'?nextLead(state.progress):null, power: () => {tube.refresh();if(state)sync()} }
+  return { draw: update, shift(story,first){
+    mystery=story
+    firstShift=first
+    wide=false
+    previous=''
+    clearTimeout(nudge)
+    scene.setView('app',true)
+    update(...window.terminal.latest)
+  }, lead:()=>state?.phase==='start'?nextLead(state.progress):null, power: () => {tube.refresh();if(state)sync()} }
 }
