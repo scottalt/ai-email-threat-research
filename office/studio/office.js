@@ -32,7 +32,7 @@ export function* buildOffice({
   deskAction,print,
   scene,
   group,
-  glass,
+  glass, desktop, quality,
   finish,
   texture,
   put,
@@ -85,8 +85,8 @@ export function* buildOffice({
       rod: E,
       annex: C,
     }),
-    R = mat(0xa6abb0, { ...finish.plaster,aoMap:wallShade,normalScale:new Vector2(.91,.91),roughness:.96 }),
-    z = mat(0xe5b388, { ...finish.wood }),
+    R = mat(0xa6abb0, { ...finish.scannedPlaster(),aoMap:wallShade,roughness:.96 }),
+    z = mat(0xffdfb8, { ...finish.wornWood(),roughness:.83 }),
     ee = F,
     B = mat(0xb69864),
     V = mat(0x9d3823),
@@ -171,9 +171,10 @@ export function* buildOffice({
   let re = w(-12, 0, 7, Math.PI / 2),
     ie = w(12, 0, 7, -Math.PI / 2),
     ae = w(0, 0, 18, Math.PI)
+  Object.assign(L,finish.bounce('ceiling'))
   ;(T(
     C,
-    mat(0xe1f3ff, { ...finish.carpet, aoMap:carpetShade, aoMapIntensity:1, roughness: .97 }),
+    mat(0xe1f3ff, { ...finish.carpet,...finish.bounce('floor'), aoMap:carpetShade, aoMapIntensity:1, roughness: .97 }),
     0,
     -7.14,
     6,
@@ -183,7 +184,8 @@ export function* buildOffice({
   ),
     T(C, L, 0, 7, 6, 24, 0.2, 24))
   for (let e of [re, ie, ae]) {
-    ;(T(e, R, 0, 0, 0, 25, 14, 0.24), T(e, M, 0, -4.73, 0.14, 25, 4.6, 0.1))
+    const wall=Object.assign(R.clone(),finish.bounce(e===re?'files':e===ie?'rack':'door'))
+    ;(T(e, wall, 0, 0, 0, 25, 14, 0.24), T(e, M, 0, -4.73, 0.14, 25, 4.6, 0.1))
     for (let t of [-6.76, -2.38, 6.67]) T(e, black, 0, t, 0.24, 25, 0.17, 0.17)
     for (let t = -10; t <= 10; t += 2)
       T(e, black, t, -4.6, 0.2, 0.032, 4.35, 0.03)
@@ -330,7 +332,7 @@ export function* buildOffice({
   yield
   let le = w(0, -1.42, 0.28, 0, ae)
   ;(T(le, black, 0, 0, 0, 5.9, 11.23, 0.38),
-    T(le, mat(0xd5b697,{...finish.wood,roughnessMap:null,roughness:.74,normalScale:new Vector2(.25,.25)}), 0, 0, 0.2, 5.46, 10.95, 0.18),
+    T(le, mat(0xf4d2b2,{...finish.wornWood(),roughnessMap:null,roughness:.74,normalScale:new Vector2(.25,.25)}), 0, 0, 0.2, 5.46, 10.95, 0.18),
     j(le, ae),
     T(le, new MeshBasicMaterial({ map: A }), 0, 1.84, 0.31, 4.62, 5.36, 0.08))
   let ue = mesh(
@@ -1010,21 +1012,39 @@ export function* buildOffice({
     for (let e = 0; e < 672; e += 4) Y.fillRect(0, e, 1024, 1)
     mt.needsUpdate = !0
   }
-  let _t
-  function en() {
-    if (innerWidth < 900 || !renderer.capabilities.isWebGL2) return
-    _t ??= new WebGLCubeRenderTarget(96, {
-      generateMipmaps: !0,
-      minFilter: LinearMipmapLinearFilter,
-    })
-    let n = new CubeCamera(0.16, 40, _t)
-    ;(n.position.set(0, 0.34, 1.36), (group.visible = !1))
-    try {
-      n.update(renderer, scene)
-    } finally {
-      group.visible = !0
+  // Capture the actual room once, one cube face per frame, away from the
+  // initial camera move. Do this before binding the probe to any surface.
+  let probe, lens, face=0, nextFace=0
+  function sampleRoom(now){
+    if(!fine||quality()==='Eco'||!renderer.capabilities.isWebGL2||face===6||now<nextFace)return
+    if(!probe){
+      probe=new WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
+      lens=new CubeCamera(.13,45,probe)
+      lens.position.set(0,.19,1.53)
+      lens.coordinateSystem=renderer.coordinateSystem
+      lens.updateCoordinateSystem()
+      lens.updateMatrixWorld()
     }
-    ;((X.envMap = _t.texture), (X.envMapIntensity = 0.5), (X.needsUpdate = !0))
+    const target=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+    const visible=group.visible
+    group.visible=false
+    try{
+      probe.texture.mipmapsAutoUpdate=face===5
+      renderer.setRenderTarget(probe,face)
+      renderer.render(scene,lens.children[face])
+    }finally{
+      group.visible=visible
+      renderer.setRenderTarget(target,side,level)
+    }
+    nextFace=now+140
+    if(++face===6){
+      probe.texture.needsPMREMUpdate=true
+      for(const [material,strength] of [[glass,.78],[X,.52],[desktop.material,.38],[brass,.57],[N,.42]]){
+        material.envMap=probe.texture
+        material.envMapIntensity=strength
+        material.needsUpdate=true
+      }
+    }
   }
   let Z = new PerspectiveCamera(63, 1, 0.08, 135),
     tn = {
@@ -1107,6 +1127,13 @@ export function* buildOffice({
     or.setAttribute(`aria-label`, `Drag to look around the office`))
   yield
   const chair=deskChair(C,texture,finish)
+  let disposed=false
+  if(quality()!=='Eco'&&!navigator.connection?.saveData){
+    import('./archive-props.js').then(({furnish})=>{
+      if(!disposed)furnish({cabinet:re,room:C,desk,fine,shade:k,disposed:()=>disposed,
+        ready:()=>{if(on)refresh(true)}})
+    }).catch(()=>{}) // Optional props may be unavailable offline.
+  }
   C.traverse(o=>{
     if(!o.isMesh||!o.material.isMeshStandardMaterial||o.material.transparent)return
     o.receiveShadow=true
@@ -1612,6 +1639,7 @@ export function* buildOffice({
         chair.visible=walking
         if(clock(n,relay.closed)&&idle)send('office-sfx','tick')
         walker.camera(Z)
+        if(walking&&idle)sampleRoom(e)
         if(walking)interact.frame()
         return Z
       },
@@ -1628,7 +1656,7 @@ export function* buildOffice({
           (hn = performance.now()),
           gt(),
           (ht.material = powered()?(ht.userData.liveMaterial??X):glass),
-          powered() && !ht.userData.liveMaterial && en(),
+          (nextFace=hn+1100),
           pr(`Desk`),
           (crossing=-Infinity),
           (nextEvent=relay.closed?12:35+Math.random()*27))
@@ -1644,10 +1672,11 @@ export function* buildOffice({
           (dn = null))
       },
       dispose() {
+        disposed=true
         walker?.dispose()
         roomKeys.forEach(l=>l.shadow.dispose())
         ;(or.remove(),
-          _t?.dispose(),
+          probe?.dispose(),
           mt.dispose(),
           X.dispose(),
           (ht.material = glass))

@@ -6,6 +6,7 @@ import studio from './materials/studio_small_08-hdri.hdr?url'
 // with the grain and use a low fill so the desk lamp still defines the room.
 const maps=import.meta.glob('./materials/*-*.jpg',{eager:true,query:'?url',import:'default'})
 const detail=import.meta.glob('./materials/*-*.webp',{eager:true,query:'?url',import:'default'})
+const bakes=import.meta.glob('./materials/bounce-*.png',{eager:true,query:'?url',import:'default'})
 export function surfaces(scene,refresh){
  const manager=new T.LoadingManager(refresh)
  const loader=new T.TextureLoader(manager)
@@ -25,6 +26,20 @@ export function surfaces(scene,refresh){
   }
   return m
  }
+ function bounce(face){
+  const lightMap=loader.load(bakes['./materials/bounce-'+face+'.png'])
+  textures.push(lightMap)
+  return {lightMap,lightMapIntensity:.5}
+ }
+ let timber, plaster
+ function wornWood(){
+  return timber??=high?material('walnut',1,1,.46,Math.PI/2):materialFallback
+ }
+ const materialFallback=material('wood_table_001',1.35,2.8,.75,Math.PI/2)
+ const paint=material('painted_plaster_wall',3,2,.62)
+ function scannedPlaster(){
+  return plaster??=high?material('Plaster007',1.85,1.08,.55):paint
+ }
  scene.environmentIntensity=.16
  const env=new HDRLoader(manager).load(studio,t=>{t.mapping=T.EquirectangularReflectionMapping;scene.environment=t})
  const city=loader.load(new URL('./materials/manhattan.jpg',import.meta.url).href)
@@ -35,8 +50,8 @@ export function surfaces(scene,refresh){
   carpet:material('dirty_carpet',3.5,3.5,.88),
   panel:material('blue_metal_plate',1,1,.39),
   hide:material('fabric_leather_02',1,1,.55),
-  plaster:material('painted_plaster_wall',3,2,.62),
-  cloth:material('fabric_pattern_07',3,3,.48),wood:material('wood_table_001',1.35,2.8,.75,Math.PI/2),
+  plaster:paint,scannedPlaster,
+  cloth:material('fabric_pattern_07',3,3,.48),wood:materialFallback,wornWood,bounce,
   wall:material('grey_plaster_02',5,3,.56),
   leather:material('brown_leather',1,1,.54),
   alloy:material('metal_plate_02',1.3,1,.22),

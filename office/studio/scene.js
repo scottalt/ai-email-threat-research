@@ -94,7 +94,7 @@ export function createScene(canvas,screen,root=document.body){
  let loaded
  const assets=new Promise(resolve=>{loaded=resolve})
  const finish=surfaces(scene,()=>{loaded();if(!disposed)resume()})
- box(20,.25,9,new T.MeshPhysicalMaterial({...finish.wood,roughness:.77,clearcoat:.26,clearcoatRoughness:.41,clearcoatNormalMap:finish.wood.normalMap,clearcoatNormalScale:new T.Vector2(.26,.26)}),0,desk-.125,.45,.06)
+ const desktop=box(20,.25,9,new T.MeshPhysicalMaterial({...finish.wood,...finish.bounce("desktop"),roughness:.77,clearcoat:.26,clearcoatRoughness:.41,clearcoatNormalMap:finish.wood.normalMap,clearcoatNormalScale:new T.Vector2(.26,.26)}),0,desk-.125,.45,.06)
  Object.assign(brass,{normalMap:finish.alloy.normalMap,normalScale:new T.Vector2(.12,.12)})
  Object.assign(teal,{roughnessMap:finish.alloy.roughnessMap,roughness:.57})
  const patina=texture(1024,128,c=>{
@@ -388,7 +388,7 @@ export function createScene(canvas,screen,root=document.body){
  const mix=T.MathUtils.lerp,smooth=t=>t*t*(3-2*t)
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const still=()=>reduced.matches||root.classList.contains('reduce')
- if(root===document.body)tools=afterHours({world:{scene,group,glass,finish,put,cyl,black,brass,print:i=>papers?.print(i),powered:()=>powered,renderer},memory,remember,root,mesh,mat,texture,box,desk,cup,disk,lamp,key,pool,still,tune,
+ if(root===document.body)tools=afterHours({world:{scene,group,glass,desktop,quality:()=>qualityMode,finish,put,cyl,black,brass,print:i=>papers?.print(i),powered:()=>powered,renderer},memory,remember,root,mesh,mat,texture,box,desk,cup,disk,lamp,key,pool,still,tune,
   refresh(shadows){
    if(shadows)renderer.shadowMap.needsUpdate=true
    if(root.hasAttribute('data-walk')&&!still()){
@@ -786,10 +786,22 @@ export function createScene(canvas,screen,root=document.body){
   image.colorSpace=T.SRGBColorSpace
   image.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   const material=new T.ShaderMaterial({
-   uniforms:{image:{value:image},shine:{value:glass.map}},
-   vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   uniforms:{image:{value:image},shine:{value:glass.map},roomProbe:{value:null},localMix:{value:0}},
+   vertexShader:`
+    varying vec2 p;
+    varying vec3 ray;
+    void main(){
+     p=uv;
+     vec4 world=modelMatrix*vec4(position,1.);
+     vec3 normalWorld=normalize(mat3(modelMatrix)*normal);
+     ray=reflect(normalize(world.xyz-cameraPosition),normalWorld);
+     gl_Position=projectionMatrix*viewMatrix*world;
+    }`,
    fragmentShader:`
     uniform sampler2D image,shine;
+    uniform samplerCube roomProbe;
+    uniform float localMix;
+    varying vec3 ray;
     varying vec2 p;
     void main(){
      vec2 edge=abs(p-.5)*2.;
@@ -797,10 +809,18 @@ export function createScene(canvas,screen,root=document.body){
      vec3 ghost=texture2D(image,p+vec2(.0017,0.)).rgb;
      float scan=1.-.065*cos(6.283185*p.y*275.)*(1.-smoothstep(.65,1.25,fwidth(p.y)*275.));
      vec3 reflection=texture2D(shine,p).rgb;
+     if(localMix>0.){
+      vec3 room=textureCube(roomProbe,normalize(ray+vec3((p-.5)*.23,0.)),1.7).rgb;
+      reflection=mix(reflection,room,localMix*(.45+.24*dot(edge,edge)));
+     }
      gl_FragColor=vec4((pixel+.046*ghost)*scan*(1.-.21*dot(edge,edge))+.14*reflection,1.);
      #include <colorspace_fragment>
     }`
   })
+  material.onBeforeRender=()=>{
+   material.uniforms.roomProbe.value=glass.envMap
+   material.uniforms.localMix.value=glass.envMap&&qualityMode!=='Eco'?.8:0
+  }
   // The standing and seated cameras share the same live phosphor texture.
   const refresh=()=>{
     crt.material=powered?material:glass
