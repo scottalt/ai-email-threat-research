@@ -15,7 +15,7 @@ import { useSigint } from '@/lib/SigintContext';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
 import { playCorrect, playWrong, playFloorClear, playLifeLost } from '@/lib/sounds';
 import { getTimerDuration } from '@/lib/roguelike-gimmicks';
-import { SWEEP_REWARD, GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
+import { BOSS_BONUS, BREACH_BONUS, SWEEP_REWARD, GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
 import type { GimmickId, PerkId, CardModifier } from '@/lib/roguelike';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -115,6 +115,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const [cardIndex, setCardIndex] = useState(0);
 
   // ── Shop state ──
+  const [breach, setBreach] = useState(false);
   const [sweepResult, setSweepResult] = useState<'won' | 'missed' | null>(null);
   const [shopPerks, setShopPerks] = useState<PerkId[]>([]);
   const [shopSynergies, setShopSynergies] = useState<Record<string, { name: string; description: string }>>({});
@@ -228,6 +229,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Compute effective timer duration for current card ──
   const getEffectiveTimerMs = useCallback((): number | null => {
     const currentAssignment = assignments[cardIndex] ?? null;
+    if (currentAssignment?.cardId === `incident-${floor}`) return null;
     const currentModifiers: CardModifier[] = currentAssignment?.modifiers ?? [];
 
     // UNDER_PRESSURE gimmick timer (primary or secondary)
@@ -280,6 +282,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
         setRunId(data.runId);
         setOperationName(data.operationName);
+        setBreach(false);
         setFloor(data.currentFloor);
         setTotalFloors(data.totalFloors);
         setLives(data.lives);
@@ -363,7 +366,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
   // ── Timer expiry — auto-submit wrong answer ──
   useEffect(() => {
-    if (!timerActive && timerProgress <= 0 && phase === 'floor' && timerDurationMs > 0) {
+    if (getEffectiveTimerMs() !== null && !timerActive && timerProgress <= 0 && phase === 'floor' && timerDurationMs > 0) {
       // Timer expired — force wrong answer
       handleAnswer('legit', true);
     }
@@ -828,9 +831,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── Skip shop / advance to next floor ──
-  async function handleSkipShop(sweep: boolean) {
+  async function handleSkipShop(sweep: boolean, risk: boolean) {
     if (!runId) return;
-    await advanceToNextFloor(runId, sweep);
+    await advanceToNextFloor(runId, sweep, risk);
   }
 
   // ── Pause mission ──
@@ -908,9 +911,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── POST next-floor and either start next floor or finalize ──
-  async function advanceToNextFloor(id: string, sweep = false) {
+  async function advanceToNextFloor(id: string, sweep = false, risk = false) {
     try {
-      const res = await fetch(`/api/roguelike/${id}/next-floor${sweep ? '?contract=sweep' : ''}`, { method: 'POST' });
+      const res = await fetch(`/api/roguelike/${id}/next-floor?route=${risk ? 'breach' : 'patrol'}${sweep ? '&contract=sweep' : ''}`, { method: 'POST' });
       if (!res.ok) {
         if (phase === 'shop') throw new Error('Floor unavailable');
         const result = await finalizeRun(id);
@@ -928,6 +931,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         return;
       }
 
+      setBreach(!!data.breachRoute);
       // Load next floor data
       setFloor(data.currentFloor);
       setGimmick(data.gimmick ?? null);
@@ -1328,6 +1332,14 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       {/* Card display */}
       {phase === 'floor' && (
         <>
+          {currentAssignment?.cardId === `incident-${floor}` && (
+            <div className="term-border p-3 text-xs text-[var(--c-secondary)]">
+              <strong className="block tracking-wider text-[var(--c-primary)]">
+                BOSS · {breach ? 'BREACH' : 'PATROL'} · +{breach ? BREACH_BONUS : BOSS_BONUS} INTEL · {breach ? '2 LIVES' : '1 LIFE'} AT RISK
+              </strong>
+              SIGINT // Trust the two log entries. Classify only the latest request. A verified sender can be compromised.
+            </div>
+          )}
           <RoguelikeCardDisplay
             card={currentCard}
             cardIndex={cardIndex}

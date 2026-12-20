@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SWEEP_COST, SWEEP_REWARD, PERK_DEFS, GIMMICK_DEFS } from '@/lib/roguelike';
+import { BOSS_BONUS, BREACH_BONUS, SWEEP_COST, SWEEP_REWARD, PERK_DEFS, GIMMICK_DEFS } from '@/lib/roguelike';
 import type { PerkId, GimmickId } from '@/lib/roguelike';
 import { playClick, playPerkBuy } from '@/lib/sounds';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
@@ -15,7 +15,7 @@ interface Props {
   sigintLine?: string;
   synergies?: Record<string, { name: string; description: string }>;
   onBuy: (perkId: PerkId) => Promise<void>;
-  onSkip: (sweep: boolean) => Promise<void>;
+  onSkip: (sweep: boolean, breach: boolean) => Promise<void>;
   onPause?: () => void;
 }
 
@@ -37,6 +37,7 @@ export function RoguelikePerkShop({
   // Absorb the 300ms ghost-click that mobile browsers synthesize from the
   // preceding "TAP TO CONTINUE" screen; otherwise the first real tap can land
   // on a button that's mid-mount and appear to do nothing.
+  const [breach, setBreach] = useState(false);
   const [sweep, setSweep] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
@@ -188,6 +189,18 @@ export function RoguelikePerkShop({
       </div>
 
       {/* Skip / Continue button */}
+      <fieldset disabled={!armed || leaving || !!buying} className="grid grid-cols-2 gap-2 text-xs">
+        <legend className="mb-2 tracking-widest text-[var(--c-secondary)]">FLOOR {floor + 2} · CHOOSE A ROUTE</legend>
+        {[false, true].map(risk => (
+          <label key={String(risk)} className={`term-border p-3 cursor-pointer ${risk === breach ? 'text-[var(--c-primary)] bg-current/5' : 'text-[var(--c-secondary)]'}`}>
+            <strong className="block mb-1 tracking-wider">
+              <input type="radio" name="route" checked={breach === risk} onChange={() => setBreach(risk)} /> {risk ? 'BREACH' : 'PATROL'}
+            </strong>
+            {risk ? `Elite deck · +${BREACH_BONUS} Intel for the boss. Miss costs 2 lives.` :
+              `Standard deck · +${BOSS_BONUS} Intel for the boss. Miss costs 1 life.`}
+          </label>
+        ))}
+      </fieldset>
       <label className="term-border flex items-center gap-3 p-3 text-xs text-[var(--c-secondary)]">
         <input type="checkbox" checked={eligible && sweep} disabled={!armed || !eligible || leaving || !!buying}
           onChange={e => setSweep(e.target.checked)} />
@@ -203,7 +216,7 @@ export function RoguelikePerkShop({
           if (soundEnabled) playClick();
           setLeaving(true);
           setError('');
-          try { await onSkip(eligible && sweep); }
+          try { await onSkip(eligible && sweep, breach); }
           catch { setError('Could not start floor. Check your connection and retry.'); }
           finally { setLeaving(false); }
         }}
@@ -213,7 +226,7 @@ export function RoguelikePerkShop({
             : 'term-border text-[var(--c-secondary)] hover:text-[var(--c-primary)] hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)]'
         }`}
       >
-        {leaving ? 'CONNECTING…' : eligible && sweep ? `[ STAKE ${SWEEP_COST} · NEXT FLOOR ]` : purchased ? '[ NEXT FLOOR ]' : '[ SKIP — SAVE INTEL ]'}
+        {leaving ? 'CONNECTING…' : eligible && sweep ? `[ STAKE ${SWEEP_COST} · NEXT FLOOR ]` : breach ? '[ ENTER BREACH ]' : purchased ? '[ NEXT FLOOR ]' : '[ SKIP — SAVE INTEL ]'}
       </button>
 
       {/* Pause mission */}

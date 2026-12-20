@@ -13,7 +13,7 @@ import {
   INTEL_STREAK_BONUS,
   INTEL_STREAK_MIN,
   INTEL_FLOOR_CLEAR,
-  SWEEP_REWARD,
+  SWEEP_REWARD, BOSS_BONUS, BREACH_BONUS,
   INTEL_WRONG,
   INTEL_WAGER_MULTIPLIER,
   INTEL_WAGER_OPTIONS,
@@ -161,6 +161,8 @@ export async function POST(
     let streakMilestone: { type: 'intel' | 'life'; amount: number } | null = null;
 
     // ── Update lives and deaths ──
+    const boss = currentCardId === 'incident-' + state.currentFloor && cardIndex === ROGUELIKE_CARDS_PER_FLOOR - 1;
+    const bossBonus = boss && correct ? (state.breachRoute ? BREACH_BONUS : BOSS_BONUS) : 0;
     let newLives = state.lives;
     let newDeaths = state.deaths;
 
@@ -172,7 +174,7 @@ export async function POST(
         const shieldIdx = state.perks.indexOf('SHIELD');
         state = { ...state, perks: state.perks.filter((_, i) => i !== shieldIdx), usedDefensivePerk: true };
       } else {
-        newLives = state.lives - 1;
+        newLives = Math.max(0, state.lives - (boss && state.breachRoute ? 2 : 1));
         newDeaths = state.deaths + 1;
       }
     }
@@ -260,7 +262,7 @@ export async function POST(
     } else if (floorComplete) {
       // Floor completed — award floor clear intel bonus
       const floorClearBonus = INTEL_FLOOR_CLEAR[Math.min(state.currentFloor, INTEL_FLOOR_CLEAR.length - 1)] ?? 10;
-      newIntelFinal = newIntel + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
+      newIntelFinal = newIntel + bossBonus + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
       newFloorsCleared = state.floorsCleared + 1;
 
       // FIELD_MEDIC upgrade: heal 1 life on floor clear (if below max)
@@ -301,7 +303,9 @@ export async function POST(
     return NextResponse.json({
       correct,
       isPhishing: card.isPhishing,
-      explanation: card.explanation,
+      explanation: boss
+        ? (correct ? `Boss contained (+${bossBonus} Intel). ` : 'Boss escaped. ') + card.explanation
+        : card.explanation,
       technique: card.technique ?? null,
       cardScore,
       lives: finalLives,

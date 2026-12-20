@@ -9,7 +9,7 @@ import {
   ROGUELIKE_CARDS_PER_FLOOR,
   ROGUELIKE_SESSION_TTL,
 } from '@/lib/roguelike';
-import { selectFloorCards } from '@/lib/roguelike-cards';
+import { buildHand } from '@/lib/roguelike-incidents';
 import { hasSynergy } from '@/lib/roguelike-perks';
 import type { Card } from '@/lib/types';
 
@@ -126,16 +126,10 @@ export async function POST(
     const seenCardIds = state.cardHistory.map((entry) =>
       typeof entry === 'string' ? entry : entry.cardId,
     );
-    const nextFloorAssignments = selectFloorCards(
-      cards,
-      nextFloor,
-      seenCardIds,
-      ROGUELIKE_CARDS_PER_FLOOR,
-    );
-    const nextFloorCardIds = nextFloorAssignments.map((a) => a.cardId);
-    const nextFloorCards = nextFloorCardIds
-      .map((id) => cards.find((c) => c.id === id))
-      .filter((c): c is Card => c !== undefined);
+    const breachRoute = req.nextUrl.searchParams.get('route') === 'breach';
+    const { cards: nextFloorCards, assignments: nextFloorAssignments } =
+      buildHand(cards, nextFloor, seenCardIds, breachRoute);
+    const nextFloorCardIds = nextFloorCards.map(c => c.id);
 
     const nextGimmick = state.floorGimmicks[nextFloor] ?? null;
     const nextSecondaryGimmick = state.floorSecondaryGimmicks?.[nextFloor] ?? null;
@@ -145,6 +139,7 @@ export async function POST(
       ...state,
       currentFloor: nextFloor,
       cleanSweep,
+      breachRoute,
       intel: state.intel - (cleanSweep ? SWEEP_COST : 0),
       currentFloorCardIds: nextFloorCardIds,
       currentCardIndex: 0,
@@ -175,6 +170,7 @@ export async function POST(
 
     return NextResponse.json({
       runComplete: false,
+      breachRoute,
       currentFloor: nextFloor,
       gimmick: nextGimmick,
       secondaryGimmick: nextSecondaryGimmick,

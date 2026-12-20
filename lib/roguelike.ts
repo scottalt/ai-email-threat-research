@@ -12,6 +12,8 @@ export const INTEL_SPEED_BONUS = 2;
 export const INTEL_SPEED_THRESHOLD_MS = 5000;
 export const INTEL_STREAK_BONUS = 2;
 export const INTEL_STREAK_MIN = 3;
+export const BOSS_BONUS = 5;
+export const BREACH_BONUS = 20;
 export const SWEEP_COST = 5;
 export const SWEEP_REWARD = 20;
 export const INTEL_FLOOR_CLEAR = [8, 10, 12, 15, 20] as const;
@@ -357,6 +359,7 @@ export interface RoguelikeRunState {
   playerId: string;
   currentFloor: number;
   cleanSweep?: boolean;
+  breachRoute?: boolean;
   totalFloors: number;
   lives: number;
   maxLives: number;
