@@ -91,6 +91,7 @@ export function Game({ previewMode = false, onRoomView }: {
   const [streak, setStreak] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
   const [mode, setMode] = useState<GameMode>('freeplay');
+  const [dealError, setDealError] = useState('');
   const [dailyResult, setDailyResult] = useState<{ score: number; totalScore: number } | null>(null);
   const { soundEnabled, toggleSound } = useSoundEnabled();
   const { musicEnabled, toggleMusic } = useMusicEnabled();
@@ -116,7 +117,9 @@ export function Game({ previewMode = false, onRoomView }: {
       phase: roguelikeActive ? 'operation' : phase, mode: surface,
       progress: Math.max(profile?.researchGraduated ? 10 : 0, profile?.researchAnswersSubmitted ?? 0),
       sound: soundEnabled, name: profile?.displayName || 'Operator', level: profile?.level ?? 1,
-      index: currentIndex, total: ROUND_SIZE, points: totalScore, streak,
+      index: currentIndex, total: ROUND_SIZE, streak, dealError,
+      points: phase === 'daily_complete' ? dailyResult?.totalScore ?? 0 : totalScore,
+      dailyCorrect: phase === 'daily_complete' ? dailyResult?.score : undefined,
       mail: texture && phase === 'playing' && current ? {
         type: current.type, from: current.from, subject: current.subject, body: current.body,
         replyTo: current.replyTo, attachmentName: current.attachmentName, sentAt: current.sentAt
@@ -124,7 +127,7 @@ export function Game({ previewMode = false, onRoomView }: {
       result: texture && phase === 'feedback' ? lastResult : null,
       results: texture && phase === 'summary' ? results : undefined,
     });
-  }, [publish, roguelikeActive, mode, phase, profile, soundEnabled, currentIndex, totalScore, streak, deck, lastResult, results]);
+  }, [publish, roguelikeActive, mode, phase, profile, soundEnabled, currentIndex, totalScore, streak, deck, lastResult, results, dailyResult, dealError]);
   useLayoutEffect(() => {
     if (!onRoomView) return;
     if (publish) return onRoomView(phase === 'start' && !roguelikeActive ? 'menu' : 'session');
@@ -176,17 +179,30 @@ export function Game({ previewMode = false, onRoomView }: {
     return 'desktop';
   }
 
+  async function readDeal(response: Response): Promise<Card[]> {
+    if (!response.ok) throw new Error('Deal unavailable');
+    const cards = await response.json();
+    if (!Array.isArray(cards) || cards.length < ROUND_SIZE) throw new Error('Incomplete deal');
+    return cards;
+  }
+
+  function dealFailed() {
+    setDealError('Could not load a full round. Please try again.');
+    setPhase('start');
+  }
+
   function fetchFreeplayDeck() {
     fetch(`/api/cards/freeplay?sessionId=${encodeURIComponent(sessionId.current)}`)
-      .then((r) => r.json())
-      .then((cards: Card[]) => {
+      .then(readDeal)
+      .then((cards) => {
         setDeck(cards);
         setPhase('playing');
       })
-      .catch(() => setPhase('start'));
+      .catch(dealFailed);
   }
 
   function startRound(newMode: GameMode = 'freeplay') {
+    setDealError('');
     answerWrites.current = [];
     sessionId.current = generateSessionId();
     sessionStartedAt.current = new Date().toISOString();
@@ -262,15 +278,15 @@ export function Game({ previewMode = false, onRoomView }: {
     setPhase('loading' as GamePhase);
     const endpoint = newMode === 'daily' ? '/api/cards/daily' : '/api/cards/freeplay';
     fetch(`${endpoint}?sessionId=${encodeURIComponent(sessionId.current)}`)
-      .then((r) => r.json())
-      .then((cards: Card[]) => {
+      .then(readDeal)
+      .then((cards) => {
         setDeck(cards);
         // SIGINT: explain the mode on first play (before cards appear)
         if (newMode === 'daily') triggerSigint('first_daily');
         else if (newMode === 'freeplay') triggerSigint('first_freeplay');
         setPhase('playing');
       })
-      .catch(() => setPhase('start'));
+      .catch(dealFailed);
   }
 
   function handleAnswer(answer: Answer, confidence: Confidence, timing?: {
@@ -627,7 +643,10 @@ export function Game({ previewMode = false, onRoomView }: {
   }
 
   if (phase === 'start') {
-    return <StartScreen onStart={startRound} musicEnabled={musicEnabled} onToggleMusic={toggleMusic} />;
+    return <>
+      {!publish && dealError && <p role="alert">{dealError}</p>}
+      <StartScreen onStart={startRound} musicEnabled={musicEnabled} onToggleMusic={toggleMusic} />
+    </>;
   }
 
   if (phase === ('loading' as GamePhase)) {
@@ -785,7 +804,7 @@ export function Game({ previewMode = false, onRoomView }: {
             <div className="text-sm font-mono text-[var(--c-secondary)]">Come back tomorrow.</div>
           </div>
         </div>
-        <button
+        <button data-return-to-desk=""
           onClick={() => setPhase('start')}
           className="w-full py-4 term-border text-[var(--c-secondary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)] active:scale-95 transition-all"
         >

@@ -16,6 +16,8 @@ export type DisplayFrame = {
   total: number;
   sound: boolean;
   points: number;
+  dailyCorrect?: number;
+  dealError?: string;
   streak: number;
   mail?: Omit<SafeDealCard, '_idx'>;
   result?: RoundResult | null;
@@ -112,14 +114,15 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
   useEffect(() => {
     const host = ref.current!;
     const shell = host.parentElement!;
-    if (frame?.mode !== 'roguelike' && frame?.mode !== 'h2h' && frame?.phase !== 'daily_complete') return;
+    if (frame?.mode !== 'roguelike' && frame?.mode !== 'h2h') return;
     const glass = host.contentDocument?.getElementById('screen');
     const power = host.contentDocument?.getElementById('crt-power');
     const camera = host.contentDocument?.getElementById('explore');
     if (!glass || !power) return;
     const align = () => {
       const box = glass.getBoundingClientRect();
-      for (const [name,n] of Object.entries({x:box.left,y:box.top,w:box.width,h:box.height})) {
+      const viewport = host.getBoundingClientRect();
+      for (const [name,n] of Object.entries({x:viewport.left+box.left,y:viewport.top+box.top,w:box.width,h:box.height})) {
         shell.style.setProperty('--tube-'+name, n+'px');
       }
       shell.toggleAttribute('data-dark', power.getAttribute('aria-pressed') !== 'true' || camera?.getAttribute('aria-expanded') === 'true');
@@ -128,6 +131,7 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
     for (const node of [glass,power,camera]) if (node) watch.observe(node,{attributes:true});
     const resize = new ResizeObserver(align);
     resize.observe(glass);
+    resize.observe(host);
     align();
     return () => { watch.disconnect(); resize.disconnect(); shell.removeAttribute('data-dark'); };
   }, [frame?.mode, frame?.phase]);
@@ -174,7 +178,7 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
         if (confidence && (action === 'phishing' || action === 'legit')) click('[data-answer="' + action + '"]');
       }
       if (action === 'next' && frame?.phase === 'feedback') click('[data-room-feedback] [data-room-key]');
-      if (action === 'home' && frame?.phase === 'summary') click('[data-return-to-desk]');
+      if (action === 'home' && (frame?.phase === 'summary' || frame?.phase === 'daily_complete')) click('[data-return-to-desk]');
     };
     // Navigation replaces the initial about:blank global.
     const bind = screen.command;

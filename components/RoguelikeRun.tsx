@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { OfficeFeed } from './Office';
+import { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import { RoguelikeHUD } from './RoguelikeHUD';
 import { RoguelikePerkShop } from './RoguelikePerkShop';
 import { RoguelikeResult } from './RoguelikeResult';
@@ -77,6 +78,7 @@ const SLOW_TIME_BONUS = 5000;
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
+  const office = useContext(OfficeFeed);
   const { triggerSigint, triggerCustom } = useSigint();
   const { soundEnabled } = useSoundEnabled();
 
@@ -984,17 +986,18 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Render: mission lobby (player sees this first, clicks START to begin) ──
   if (phase === 'lobby') {
     return (
-      <div className="flex flex-col items-center justify-center gap-6 p-8 font-mono min-h-[360px] anim-fade-in-up">
+      <div data-survival="" className="flex flex-col items-center justify-center gap-6 p-8 font-mono min-h-[360px] anim-fade-in-up">
         {/* Operation header */}
         <div className="text-center space-y-1">
           <p className="text-xs text-[var(--c-muted)] tracking-widest">DEADLOCK</p>
           <p className="text-lg font-bold tracking-wider" style={{ color: '#ff3333', textShadow: '0 0 8px rgba(255,51,51,0.3)' }}>
             ROGUELIKE SURVIVAL
           </p>
+          {office && <p>Identify suspicious mail to climb the tower. Spend intel on perks between floors and survive the boss.</p>}
         </div>
 
         {/* Tower visualization */}
-        <div className="flex flex-col items-center gap-1 w-40">
+        <div data-tower="" className="flex flex-col items-center gap-1 w-40">
           {Array.from({ length: ROGUELIKE_FLOORS }, (_, i) => ROGUELIKE_FLOORS - 1 - i).map((floorIdx) => (
             <div
               key={floorIdx}
@@ -1023,7 +1026,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
         {/* START button */}
         <button
-          onClick={() => setPhase('loading')}
+          data-launch="" onClick={() => setPhase('loading')}
           className="w-full max-w-xs py-4 term-border-bright font-bold tracking-widest text-sm active:scale-95 transition-all hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]"
           style={{ color: '#ff3333', borderColor: 'rgba(255,51,51,0.5)', textShadow: '0 0 6px rgba(255,51,51,0.3)' }}
         >
@@ -1342,7 +1345,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           />
 
           {/* Answer buttons — phishing left, legit right (matches main game) */}
-          <div className="flex gap-3">
+          <div data-verdict="" className="flex gap-3">
             <button
               onClick={() => handleAnswer('phishing')}
               aria-label="Mark as phishing"

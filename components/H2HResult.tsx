@@ -1,5 +1,7 @@
 'use client';
 
+import { rankInk } from './rankInk';
+
 import { useState, useEffect, useRef } from 'react';
 import { getRankFromPoints, getRandomBotName, H2H_CARDS_PER_MATCH } from '@/lib/h2h';
 import { XP_PER_CORRECT } from '@/lib/xp';
@@ -393,11 +395,11 @@ export function H2HResult({
         <div className="w-full term-border p-4 anim-fade-in-up" style={{ animationDelay: '300ms', animationFillMode: 'both' }}>
           {/* Rank tier transition */}
           <div className="text-center text-sm font-mono">
-            <span style={{ color: oldRank.color }}>{oldRank.label.toUpperCase()}</span>
+            <span style={{ color: rankInk(oldRank.color) }}>{oldRank.label.toUpperCase()}</span>
             {rankedUp && (
               <>
                 <span className="text-[var(--c-muted)] mx-2">→</span>
-                <span className="font-bold" style={{ color: newRank.color }}>{newRank.label.toUpperCase()}</span>
+                <span className="font-bold" style={{ color: rankInk(newRank.color) }}>{newRank.label.toUpperCase()}</span>
               </>
             )}
           </div>
@@ -446,7 +448,7 @@ export function H2HResult({
           {rankedUp && (
             <p
               className="mt-3 text-center text-base font-bold font-mono anim-level-up"
-              style={{ color: newRank.color, textShadow: `0 0 12px ${newRank.color}, 0 0 30px ${newRank.color}40` }}
+              style={{ color: rankInk(newRank.color), textShadow: `0 0 12px ${newRank.color}, 0 0 30px ${newRank.color}40` }}
             >
               RANK UP! {newRank.label.toUpperCase()}
             </p>

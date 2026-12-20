@@ -1,5 +1,5 @@
 // Only run against the isolated local Next server described in docs/room-cutover.md.
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const disabled = process.argv.includes('--disabled');
 const base = disabled ? 'http://127.0.0.1:4362' : 'http://127.0.0.1:' + (Number(process.env.ROOM_SMOKE_PORT) || 4361);
@@ -11,10 +11,12 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ const modeScenarios = ['phoneModes','wideModes'];
+ for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : [...modeScenarios,'phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+  const modes=modeScenarios.includes(scenario);
   const login=scenario==='phoneAccess'||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
-  const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
+  const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
   let cloud={run:'initial',flags:0},offline=false;
@@ -51,6 +53,14 @@ try {
    if(path.includes('leaderboard'))json=[];
    if(path==='/api/cards/research'){deals.push('research');json=deck}
    if(path==='/api/cards/freeplay'){deals.push(url.searchParams.get('sessionId'));json=deck}
+   if(modes){
+    if(path==='/api/player')json={...player,dailyResult:{score:8,totalScore:271}};
+    if(path==='/api/h2h/stats')json={rankLabel:'BRONZE',rankColor:'#003a0e',rankPoints:0,wins:8,losses:16,winStreak:0,bestWinStreak:3,peakRankPoints:100,ratedMatchesToday:16};
+    if(path==='/api/h2h/leaderboard')json={leaderboard:[{position:1,displayName:'RIVAL',rankPoints:100,rankLabel:'SILVER',rankColor:'#00aa28'}]};
+    if(path==='/api/roguelike/start')json={runId:'local',currentFloor:0,totalFloors:5,lives:3,maxLives:3,intel:10,score:0,cards:deck.slice(0,3)};
+    if(path==='/api/roguelike/local/answer')json={correct:true,cardScore:15,lives:3,intel:15,score:15,streak:1,explanation:'Training',floorCleared:false};
+    if(path==='/api/cards/freeplay')return route.fulfill({status:429,json:{error:'Unavailable'}});
+   }
    if(path==='/api/cards/check'){
     checks.push(req.postDataJSON());
     json={correct:true,isPhishing:true,pointsEarned:10,streak:1,cardId:'demo0',difficulty:'easy',clues:['Example'],highlights:[],explanation:'Local explanation'};
@@ -63,8 +73,56 @@ try {
     document.cookie=cookieName+'='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))+'; path=/play';
   },process.env.NEXT_PUBLIC_SUPABASE_URL==='https://fixture.supabase.co'?'sb-fixture-auth-token':'sb-127-auth-token');
   const next=page.locator('.sigint-box button:not([data-replay])');
-  await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
+  if(!modes)await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(modes){
+     await page.goto(base+'/play?room=1&office=1');
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     const button=name=>page.getByRole('button',{name});
+     const select=async name=>{
+       const key=office.getByRole('button',{name,exact:true});
+       await key.waitFor({state:'attached',timeout:60000});
+       if(mobile)await key.tap();
+       else await key.press('Enter');
+     };
+     await office.locator('[data-route=desk]').click({timeout:60000});
+     await select('PVP');
+     const panel=page.locator('[data-panel] > div:has([data-duel])');
+     await panel.waitFor();
+     await page.getByText(/HALF POINTS/).waitFor();
+     // The keyboard can enter the lobby while the camera is still zooming.
+     await expect.poll(async()=>{
+       const glass=await office.locator('#screen').boundingBox();
+       const bounds=await panel.boundingBox();
+       return !!glass && !!bounds && (mobile || glass.width>1100) &&
+         ['x','y','width','height'].every(key=>Math.abs(glass[key]-bounds[key])<2);
+     },{timeout:12000,message:'Game panel should fit the projected monitor'}).toBe(true);
+     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+     await button('Standings').click();
+     await page.getByText('RIVAL',{exact:true}).waitFor();
+     await button('Expand').click();
+     await button('Fit monitor').click();
+     await button('Search for opponent').click();
+     await button(/cancel/i).click();
+     await select('DEADLOCK');
+     await button(/upgrades/i).click();
+     await button(/close/i).click();
+     await button(/start operation/i).click();
+     await page.getByText('TAP TO START').click();
+     await button('Mark as phishing').click();
+     await button('Continue to next card').click();
+     await button('Abort mission').click();
+     await select('DAILY');
+     if(mobile)await office.getByText('271 PTS',{exact:true}).waitFor();
+     await select('BACK TO TERMINAL');
+     await select('START FREEPLAY   >');
+     if(mobile)await office.getByText(/Could not load a full round/).waitFor();
+     await select('PVP');
+     await button('Back to terminal').click();
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    if(scenario==='phoneSave'){
      await page.addInitScript(()=>{
        if(!sessionStorage.seeded){

@@ -45,7 +45,7 @@ export function RoomPilot({ children, access }: {
   const [native, setNative] = useState(false);
   const [frame, publish] = useState<DisplayFrame | null>(null);
   const study = native && frame?.mode === 'research';
-  const panel = native && (frame?.mode === 'h2h' || frame?.mode === 'roguelike' || frame?.phase === 'daily_complete');
+  const panel = native && (frame?.mode === 'h2h' || frame?.mode === 'roguelike');
   const [large, setLarge] = useState(false);
   const [setting, setSetting] = useState(0);
   const [inClassic, setInClassic] = useState(false);
@@ -295,7 +295,7 @@ export function RoomPilot({ children, access }: {
   };
 
   return (
-    <div className={styles.pilot} data-native={native && !access || undefined} data-access={access || undefined} data-study={study || undefined} data-panel={panel ? frame?.mode : undefined} data-large={large || undefined} data-voice={voice && !sleeping ? "on" : "off"} data-sleep={sleeping || undefined} data-office={office || undefined} data-pilot={access || study ? 'off' : full ? 'phone' : status} data-state={status} data-room-audio={audible || undefined} data-opening={opening || undefined}>
+    <div className={styles.pilot} data-native={native && !access || undefined} data-access={access || undefined} data-study={study || undefined} data-panel={panel ? frame?.mode : undefined} data-phase={panel ? frame?.phase : undefined} data-large={large || undefined} data-voice={voice && !sleeping ? "on" : "off"} data-sleep={sleeping || undefined} data-office={office || undefined} data-pilot={access || study ? 'off' : full ? 'phone' : status} data-state={status} data-room-audio={audible || undefined} data-opening={opening || undefined}>
       <div ref={stage} className={styles.stage} data-devices={office ? '' : undefined}
         data-live={office && !full && (status === 'desk' || status === 'ready') || undefined}>
         <button id="lamp" className="device" aria-label="Desk lamp" aria-pressed={lit}
@@ -348,8 +348,8 @@ export function RoomPilot({ children, access }: {
       {native && <Office access={access} resume={resume} frame={access ? null : frame} confidence={setting} turn={turn} reader={reader} classic={classic} />}
       <div ref={game} aria-hidden={(!access && native && !study && !panel) || undefined} className={styles.game} inert={opening || sleeping}>
         {panel && <div className={styles.panelBar}>
-          <b>{frame?.mode === 'h2h' ? 'PvP' : frame?.mode === 'daily' ? 'DAILY' : 'DEADLOCK'}</b>
-          <button onClick={() => setLarge(!large)}>{large ? 'Back to office' : 'Enlarge'}</button>
+          <b>{frame?.mode === 'h2h' ? 'PvP / Ranked' : 'Deadlock / Survival'}</b>
+          <button type="button" aria-pressed={large} onClick={() => setLarge(!large)}>{large ? 'Fit monitor' : 'Expand'}</button>
         </div>}
         {!access && !native && (full || status === 'ready') && <header className={styles.consoleBar}>
           {officeRequested() ? <button onClick={backToOffice}>Back to office</button> : status === 'phone' && atMenu && !matchMedia('(prefers-reduced-motion: reduce)').matches

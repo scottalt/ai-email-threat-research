@@ -260,7 +260,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     rect(0, 0, 1000, 650, bg)
     if(['start','playing','feedback','summary'].includes(phase))key('ASK SIGINT',52,41,146,44,ask,green)
     text(
-      phase === 'start'
+      phase === 'start' || phase === 'daily_complete'
         ? name.toUpperCase() + '   LV ' + state.level
         : points + ' PTS   /   ' + streak + ' STREAK',
       209,
@@ -307,7 +307,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         key('CHANGE SHIFT',619,519,328,55,()=>location.replace('/office/index.html?host=1'),muted)
         key('QUEST LOG',52,519,235,55,()=>window.dispatchEvent(new Event('case-notes')))
         key('REPLAY SIGINT',298,519,308,55,()=>speak('M never signed out. Read the mail, set your confidence, then make your call.'))
-        text('DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,muted,'center')
+        text(state.dealError||'DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,state.dealError?gold:muted,'center')
       } else {
         const capped = state.progress >= 30
         key(capped ? 'START FREEPLAY   >' : 'RESEARCH MODE   >', 52, 421, 595, 77,
@@ -324,8 +324,16 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
           if(state.progress >= at) key(label,x,513,217,61,()=>id==='shift'?location.replace('/office/index.html?host=1'):action(id),color)
           else text(label+' / '+at,x+108,551,19,muted,'center',209)
         })
-        text('DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,muted,'center')
+        text(state.dealError||'DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,state.dealError?gold:muted,'center')
       }
+    } else if (phase === 'daily_complete') {
+      text('DAILY   /   '+new Date().toISOString().slice(0,10),53,161,24,gold)
+      text('Daily complete',52,240,51,green)
+      rect(52,277,890,2,'#437260')
+      text(points+' PTS',52,360,48,green)
+      text((state.dailyCorrect??0)+' / '+total+' correct',934,360,31,ice,'right')
+      text('The next challenge opens at midnight UTC.',53,444,26,muted)
+      key('BACK TO TERMINAL',52,509,893,70,()=>action('home'),green,true)
     } else if (phase === 'playing' && mail) {
       text((state.mode === 'daily' ? 'DAILY   /   ' : 'INBOX   /   ') + (index + 1) + ' OF ' + total, 55, 141, 22, gold)
       key(details ? 'MESSAGE' : 'INSPECT', 632, 109, 180, 45, () => {
@@ -484,7 +492,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       }
       if(relay.complete&&['daily','freeplay'].includes(data.mode)&&data.total>0&&data.results?.length===data.total&&!relay.ending){restored=true;relay.mark(16)}
     }
-    if (['roguelike','h2h','research'].includes(data.mode) || data.phase === 'daily_complete') {
+    if (['roguelike','h2h','research'].includes(data.mode)) {
       clearTimeout(nudge)
       if(state)silence()
       if(wide){wide=false;scene.setView('app',true)}

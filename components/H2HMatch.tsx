@@ -976,7 +976,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
                 {!ready ? (
                   <div className="space-y-2">
                     <button
-                      onClick={handleReady}
+                      data-launch="" onClick={handleReady}
                       className="w-full py-3 term-border border-2 border-[rgba(255,0,128,0.5)] text-[#ff0080] font-mono font-bold tracking-widest text-sm hover:bg-[rgba(255,0,128,0.06)] active:scale-95 transition-all"
                     >
                       [ ACCEPT MATCH ]
@@ -1142,7 +1142,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
       </div>
 
       {/* Answer buttons */}
-      <div className="w-full flex gap-3">
+      <div data-verdict="" className="w-full flex gap-3">
         <button
           onClick={() => submitAnswer('phishing')}
           disabled={submitting}
