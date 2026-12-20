@@ -112,6 +112,7 @@ export function Game({ previewMode = false, onRoomView }: {
     const texture = surface === 'freeplay' || surface === 'daily';
     const current = deck[currentIndex];
     publish({
+      owner: profile?.authId,
       phase: roguelikeActive ? 'operation' : phase, mode: surface,
       progress: Math.max(profile?.researchGraduated ? 10 : 0, profile?.researchAnswersSubmitted ?? 0),
       sound: soundEnabled, name: profile?.displayName || 'Operator', level: profile?.level ?? 1,

@@ -37,3 +37,12 @@ body[data-access] main > :not(canvas) {visibility:hidden!important}
 #shift-transition::after {content:'';height:3px;margin-top:14px;background:#9bffbe;transform-origin:left;animation:signal-in 1.3s ease-out both}
 @keyframes signal-in {from{transform:scaleX(.08)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){#shift-transition::after{animation:none}}
+
+#paths button.secondary{background:transparent;border:none;color:#f6c479;padding:8px 0;text-decoration:underline;text-underline-offset:4px}
+#case-confirm{position:fixed;inset:0;margin:auto;width:min(90vw,420px);padding:24px;background:#09221e;color:#dcf3e6;font:15px/1.55 jet,monospace;border:1px solid #648b7d;border-radius:12px}
+#case-confirm::backdrop{background:#010908de}
+#case-confirm h2{margin:0;color:#adffca;font-size:21px}
+#case-confirm button{padding:12px;margin:4px 8px 0 0;border:1px solid #658a7f;background:#102e27;color:#ddf7e7;cursor:pointer}
+#case-confirm [data-yes],#case-confirm [role=alert]{color:#ffd293}
+#case-confirm button:focus-visible{outline:2px solid #9affbf}
+#case-save:not([hidden]){position:fixed;z-index:2147483600;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;padding:6px 12px;border-radius:4px;background:#03120ee8;border:1px solid #719382;color:#b8fcd5;pointer-events:none;font:13px/1.4 jet,monospace}

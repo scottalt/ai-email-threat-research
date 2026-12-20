@@ -1,3 +1,4 @@
+import {relay,loadCase} from './relay.js'
 import {journal} from './journal.js'
 import {choosePath} from './paths.js'
 let mystery=true
@@ -206,7 +207,7 @@ const crt=hardware(el,()=>scene,()=>s.reduce,value=>{
 },clickFx)
 const prompt=document.querySelector('#start-pc'),power=document.querySelector('#crt-power')
 let firstShift=hosted
-try{if(localStorage.getItem('tt.office.briefed')==='1')firstShift=false}catch{}
+
 let radioGuide,guideTimer
 function endRadio(){
  clearTimeout(guideTimer)
@@ -516,7 +517,7 @@ function act(k){
  if(page==='Title'&&hosted){
   if(!scene){
    endRadio()
-   try{localStorage.setItem('tt.office.briefed','1')}catch{}
+   if(mystery)relay.mark(64)
    return window.command?.('reader')
   }
   endRadio();silence();page='Workstation';scene.setView('app',s.reduce||innerWidth/innerHeight<=1.1)
@@ -707,6 +708,10 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
 }
 const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
+ if(resumeShift!=='desk'){
+  if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
+  await loadCase(window.terminal.latest[0].owner)
+ }
  scene.setView('title',true)
  loader.remove()
  if(resumeShift==='story'||resumeShift==='desk'){
@@ -717,8 +722,9 @@ if(hosted&&scene){
   mystery=await choosePath()
  }
  scene.beginShift()
- if(!mystery)firstShift=false
- else journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
+ firstShift=mystery&&!relay.briefed
+ if(mystery)relay.mark(128)
+ if(mystery)journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
   rustle(kind){
    if(!s.clicks||document.hidden)return
    try{

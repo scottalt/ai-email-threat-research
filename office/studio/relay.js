@@ -1,9 +1,113 @@
-﻿// Optional office evidence. Local discoveries and completed story beats only.
-// No game answers, identifiers, email contents or server requests.
-const key='tt.office.relay.1'
-let flags=0
-try{flags=Number(localStorage.getItem(key))&63}catch{}
+// Only case milestones enter the save. No mail, choices, scores or study data.
+const legacyKey='tt.office.relay.1'
+let owner,key,run='initial',flags=0,dirty=false,online=false,obsolete=false
+let queued=Promise.resolve(),timer,retry
+const status=document.createElement('div')
+status.id='case-save'
+status.setAttribute('role','status')
+status.hidden=true
+function notify(message){
+ if(document.body.dataset.route!=='story')return
+ if(!status.isConnected)document.body.append(status)
+ status.textContent=message
+ status.hidden=false
+ clearTimeout(timer)
+ timer=setTimeout(()=>status.hidden=true,3200)
+}
+function local(){
+ if(!key)return false
+ try{localStorage.setItem(key,JSON.stringify({run,flags,dirty}));return true}catch{return false}
+}
+async function request(body){
+ const headers={'x-office-owner':owner}
+ if(body)headers['Content-Type']='application/json'
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),body?8000:2500)
+ try{
+  const response=await fetch('/api/player/mystery',{
+   method:body?'POST':'GET',headers,cache:'no-store',signal:controller.signal,
+   keepalive:!!body,body:body?JSON.stringify(body):undefined
+  })
+  if(response.status===409)obsolete=true
+  if(!response.ok)throw Error('Save unavailable')
+  const data=await response.json()
+  if(typeof data.run!=='string'||!Number.isInteger(data.flags)||data.flags<0||data.flags>255)throw Error('Invalid save')
+  return data
+ }finally{clearTimeout(timeout)}
+}
+function queueSave(){
+ clearTimeout(retry)
+ queued=queued.then(async()=>{
+  if(!dirty||obsolete||!owner)return
+  try{
+   const saved=await request({run,flags,reset:false})
+   if(saved.run!==run){obsolete=true;throw Error('New case')}
+   online=true
+   const changed=!!(saved.flags&~flags)
+   flags|=saved.flags
+   dirty=flags!==saved.flags
+   local()
+   if(changed)window.dispatchEvent(new Event('relay-update'))
+   if(!dirty)notify('Game saved')
+  }catch{
+   online=false
+   if(obsolete){notify('Case restarted elsewhere. Reload to continue.');return}
+   notify(local()?'Saved on this device. Sync pending.':'Unable to save')
+   retry=setTimeout(queueSave,30000)
+  }
+ })
+}
+function mark(bit){
+ if(flags&bit)return
+ flags|=bit
+ dirty=true
+ const stored=local()
+ notify(owner?'Saving...':stored?'Saved on this device':'Unable to save')
+ queueSave()
+ window.dispatchEvent(new Event('relay-update'))
+}
+export async function loadCase(id){
+ if(!id)return
+ owner=id
+ key='tt.office.case06.'+id
+ try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  if(typeof saved?.run==='string'&&Number.isInteger(saved.flags)){
+   run=saved.run;flags=saved.flags&255;dirty=!!saved.dirty
+  }
+ }catch{}
+ try{
+  const remote=await request()
+  online=true
+  if(remote.run!==run)flags=0
+  run=remote.run
+  flags|=remote.flags
+  dirty=flags!==remote.flags
+  local()
+ }catch{online=false}
+ if(dirty)queueSave()
+ window.addEventListener('online',()=>{if(dirty)queueSave()})
+}
 export const relay={
+ get started(){return !!flags},
+ get briefed(){return !!(flags&64)},
+ get synced(){return online&&!dirty},
+ get legacy(){try{return run==='initial'&&!flags&&(Number(localStorage.getItem(legacyKey))&63)}catch{return 0}},
+ importLocal(){
+  const old=this.legacy
+  if(!old)return
+  flags=old
+  mark(128)
+  if(local())try{localStorage.removeItem(legacyKey)}catch{}
+ },
+ async reset(){
+  await queued
+  const fresh=await request({run,flags:128,reset:true})
+  run=fresh.run;flags=fresh.flags;dirty=false;online=true;obsolete=false
+  clearTimeout(retry)
+  local()
+  window.dispatchEvent(new Event('relay-update'))
+ },
  get closed(){return !!(flags&32)},
  get tape(){return !!(flags&8)},
  get ending(){return !!(flags&16)},
@@ -11,12 +115,7 @@ export const relay={
  get card(){return !!(flags&2)},
  get complete(){return !!(flags&4)},
  get both(){return (flags&3)===3},
- mark(bit){
-  if(flags&bit)return
-  flags|=bit
-  try{localStorage.setItem(key,String(flags))}catch{}
-  window.dispatchEvent(new Event('relay-update'))
- }
+ mark
 }
 
 export function evidence(c,kind,back){

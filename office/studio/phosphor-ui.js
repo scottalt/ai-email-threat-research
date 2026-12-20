@@ -473,7 +473,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
     if(mystery&&data.phase==='playing'&&['freeplay','research','daily'].includes(data.mode)){
       firstShift=false
-      try{localStorage.setItem('tt.office.briefed','1')}catch{}
+      relay.mark(64)
     }
     const id = data.mode + data.phase + data.index
     if(data.phase!=='summary')restored=false

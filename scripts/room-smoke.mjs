@@ -11,12 +11,13 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneMystery','phoneSkip','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
   const login=scenario==='phoneAccess'||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
   const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
+  let cloud={run:'initial',flags:0},offline=false;
   const gate=Promise.withResolvers();
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   await page.route('**/*',route=>{
@@ -35,6 +36,17 @@ try {
    }
    if(!path.startsWith('/api/'))return route.continue();
    let json={};
+   if(path==='/api/player/mystery'){
+    assert.equal(req.headers()['x-office-owner'],'fixture');
+    if(offline)return route.abort();
+    if(req.method()==='POST'){
+     const value=req.postDataJSON();
+     assert.deepEqual(Object.keys(value).sort(),['flags','reset','run']);
+     assert.equal(value.run,cloud.run);
+     cloud=value.reset?{run:'fresh',flags:128}:{...cloud,flags:cloud.flags|value.flags};
+    }
+    return route.fulfill({json:cloud});
+   }
    if(path==='/api/player')json=['research','phoneResearch'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
    if(path.includes('leaderboard'))json=[];
    if(path==='/api/cards/research'){deals.push('research');json=deck}
@@ -53,6 +65,43 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario==='phoneSave'){
+     await page.addInitScript(()=>{
+       if(!sessionStorage.seeded){
+         localStorage.setItem('tt.office.relay.1','3');
+         sessionStorage.seeded='yes';
+       }
+     });
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     const menu=office.locator('#paths');
+     await page.goto(base+'/play?room=1&office=1');
+     await menu.waitFor({timeout:60000});
+     assert.equal(cloud.flags,0);
+     await menu.locator('[data-import]').tap();
+     offline=true;
+     await office.locator('#case-confirm [data-yes]').tap();
+     await office.getByText(/Sync pending/).waitFor();
+     assert.equal(cloud.flags,0);
+     offline=false;
+     await office.locator('body').evaluate(()=>window.dispatchEvent(new Event('online')));
+     await office.getByText('Game saved',{exact:true}).waitFor();
+     assert.equal(cloud.flags,131);
+     await page.evaluate(()=>localStorage.clear());
+     await page.reload();
+     await menu.waitFor({timeout:60000});
+     assert.match(await menu.innerText(),/Verify the message/i);
+     await menu.locator('[data-reset]').tap();
+     await office.locator('[data-cancel]').tap();
+     assert.equal(cloud.flags,131);
+     await menu.locator('[data-reset]').tap();
+     await office.locator('#case-confirm [data-yes]').tap();
+     await office.locator('body[data-walk]').waitFor({state:'attached'});
+     assert.equal(cloud.flags,128);
+     assert.deepEqual(deals,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    if(scenario==='phoneSkip'){
      await page.goto(base+'/play?room=1&office=1');
      await page.getByRole('button',{name:'Use Classic view',exact:true}).tap();

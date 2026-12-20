@@ -6,6 +6,7 @@ import type { SafeDealCard } from '@/lib/card-utils';
 import type { RoundResult } from '@/lib/types';
 
 export type DisplayFrame = {
+  owner?: string;
   phase: string;
   mode: string;
   progress: number;
