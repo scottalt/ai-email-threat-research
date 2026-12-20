@@ -614,7 +614,9 @@ export function createScene(canvas,screen,root=document.body){
   }
   if(t<1)frame=requestAnimationFrame(draw)
   else if(intro){view='title';from=zoom;start=now-800;root.dispatchEvent(new Event('studio-ready',{bubbles:true}))}
-  else if(!still())frame=requestAnimationFrame(weather)
+  // The sign-in form is live HTML. Keep its backdrop still until the
+  // next resize or view change instead of rendering weather behind it.
+  else if(view!=='access'&&!still())frame=requestAnimationFrame(weather)
  }
  function autoRatio(){
   const compact=w/h<.94||Math.min(w,h)<540
@@ -707,10 +709,7 @@ export function createScene(canvas,screen,root=document.body){
  function preloadOffice(status,done){
   if(!tools||disposed||cancelPreload)return done()
   const work=warmOffice(status)
-  let id,retry,stopped=false,quietUntil=0
-  // No field contents cross into the room. Let the player finish typing.
-  const pause=()=>{quietUntil=performance.now()+300}
-  parent.addEventListener('office-input',pause)
+  let id,retry,stopped=false
   const idle=typeof window.requestIdleCallback==='function'
   function schedule(){
    // When the player has already chosen the case, use short foreground
@@ -726,14 +725,13 @@ export function createScene(canvas,screen,root=document.body){
     retry=setTimeout(schedule,500)
     return
    }
-   if(performance.now()<quietUntil||(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3)){
+   if(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3){
     schedule();return
    }
    try{
     const start=performance.now()
     do{
      if(work.next().done){
-      parent.removeEventListener('office-input',pause)
       performance.mark('office-preloaded')
       done()
       return
@@ -741,7 +739,6 @@ export function createScene(canvas,screen,root=document.body){
     }while(performance.now()-start<4&&(!deadline||deadline.timeRemaining()>3))
     schedule()
    }catch(error){
-    parent.removeEventListener('office-input',pause)
     console.warn('Office warm-up stopped',error)
     done()
    }
@@ -749,7 +746,6 @@ export function createScene(canvas,screen,root=document.body){
   cancelPreload=()=>{
    stopped=true
    clearTimeout(retry)
-   parent.removeEventListener('office-input',pause)
    if(idle)window.cancelIdleCallback(id)
    else clearTimeout(id)
    work.return()

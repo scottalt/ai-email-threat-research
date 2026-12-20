@@ -658,8 +658,6 @@ try{
  progress('Calibrating the monitor',68)
  await paint()
  await scene.prepareDisplay()
- // Only build graphics during login and menu idle time. No save requests.
- warmRoom=new Promise(resolve=>scene.preloadOffice(()=>{},resolve))
  await Promise.race([writing,new Promise(resolve=>setTimeout(resolve,300))])
 }catch(error){
  console.warn('Using compact display',error)
@@ -752,6 +750,9 @@ async function changeShift(explore){
 }
 const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
+ // Wait for the first signed-in frame. Idle callbacks can still run heavy
+ // geometry and shader work between keystrokes in the parent login form.
+ warmRoom=new Promise(resolve=>scene.preloadOffice(()=>{},resolve))
  if(resumeShift==='story'||exploreOffice){
   if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
   await readCase()

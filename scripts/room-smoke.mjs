@@ -12,13 +12,13 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- const entryScenarios = ['deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
+ const entryScenarios = ['deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
+ for(const scenario of process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
-  const login=scenario==='phoneAccess'||scenario==='phoneMystery';
+  const login=scenario.endsWith('Access')||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
-  const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
+  const page=await browser.newPage({hasTouch:mobile||login,isMobile:mobile,reducedMotion:mobile&&!scenario.endsWith('Access')?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
   let mysteryRequests=0;
@@ -238,7 +238,25 @@ try {
      ]),['none','none','none','none']);
      await office.locator('body').evaluate(el=>el.dataset.retained='yes');
      await page.getByText(/Sign in or create/).tap();
-     await page.getByLabel('Email address').fill('demo@example.invalid');
+     const email=page.getByLabel('Email address');
+     if(scenario.endsWith('Access')){
+       await page.evaluate(()=>{
+         window.gaps=[];
+         let last=performance.now();
+         function frame(){
+           const now=performance.now();
+           window.gaps.push(now-last);
+           last=now;
+           if(window.gaps.length<600)requestAnimationFrame(frame);
+         }
+         requestAnimationFrame(frame);
+       });
+       await email.pressSequentially('demo@example.invalid',{delay:60});
+       await expect(email).toHaveValue('demo@example.invalid');
+       console.log(scenario,'longest frame gap while typing (ms)',await page.evaluate(()=>Math.round(Math.max(...window.gaps))));
+       assert.equal(await office.locator('body').evaluate(()=>performance.getEntriesByType('resource')
+         .filter(e=>/dirty_carpet|fabric_leather_02|painted_plaster_wall/.test(e.name)).length),0);
+     }else await email.fill('demo@example.invalid');
      await page.getByText(/SEND CODE/).tap();
      // Sign-in must not wait for a mystery download.
      assert.equal(mysteryRequests,0);
