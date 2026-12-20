@@ -30,18 +30,6 @@ body[data-route=desk] :is(#desk-tools,#keepsakes,#walk-office){display:none!impo
 #pocket p{white-space:normal}
 
 body[data-access] main > :not(canvas) {visibility:hidden!important}
-#office-wait{margin:auto;padding:16px;background:#031310;color:#afffd1;border:1px solid #618f79;font:16px jet,monospace}
-/* Skip the loading flash on a warm handoff. Keep input blocked during the handoff. */
-#office-wait,#office-wait::backdrop,#shift-transition{animation:show-wait 0s 180ms backwards}
-@keyframes show-wait{from{opacity:0}to{opacity:1}}
-#shift-transition {
- position:fixed;inset:0;z-index:2147483647;background:#031310dc;
- display:grid;place-content:center;color:#afffd1;font:16px jet,monospace;pointer-events:auto;
-}
-#shift-transition::after {content:'';height:3px;margin-top:14px;background:#9bffbe;transform-origin:left;animation:signal-in 1.3s ease-out both}
-@keyframes signal-in {from{transform:scaleX(.08)}to{transform:scaleX(1)}}
-@media(prefers-reduced-motion:reduce){#shift-transition::after{animation:none}}
-
 #paths button.secondary{background:transparent;border:none;color:#f6c479;padding:8px 0;text-decoration:underline;text-underline-offset:4px}
 #case-confirm{position:fixed;inset:0;margin:auto;width:min(90vw,420px);padding:24px;background:#09221e;color:#dcf3e6;font:15px/1.55 jet,monospace;border:1px solid #648b7d;border-radius:12px}
 #case-confirm::backdrop{background:#010908de}

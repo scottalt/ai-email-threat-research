@@ -14,7 +14,7 @@ const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
 try {
  const entryScenarios = ['deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
+ for(const scenario of process.argv.includes('--transition') ? ['deskAccess','phoneMystery'] : process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
   const login=scenario.endsWith('Access')||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
@@ -95,6 +95,10 @@ try {
      await office.locator('button[data-route=story]').click();
      for(let i=0;i<2;i++){
        await office.locator('body[data-walk]').waitFor({state:'attached'});
+       if(!i){
+         await office.locator('#incoming-radio div').filter({hasText:/SIGINT/}).waitFor();
+         await page.screenshot({path:'test-results/walk-glass.png'});
+       }
        await page.keyboard.press('Enter');
        await office.locator('body[data-walk]').waitFor({state:'detached'});
        if(!i)await press('STAND UP');
@@ -198,7 +202,7 @@ try {
      await page.reload();
      await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap({timeout:60000});
      await menu.waitFor({timeout:60000});
-     assert.match(await menu.innerText(),/Verify the message/i);
+     await expect(menu).toContainText(/Verify the message/i);
      await menu.locator('[data-reset]').tap();
      await office.locator('[data-cancel]').tap();
      assert.equal(cloud.flags,131);
@@ -254,8 +258,7 @@ try {
        await email.pressSequentially('demo@example.invalid',{delay:60});
        await expect(email).toHaveValue('demo@example.invalid');
        console.log(scenario,'longest frame gap while typing (ms)',await page.evaluate(()=>Math.round(Math.max(...window.gaps))));
-       assert.equal(await office.locator('body').evaluate(()=>performance.getEntriesByType('resource')
-         .filter(e=>/dirty_carpet|fabric_leather_02|painted_plaster_wall/.test(e.name)).length),0);
+       assert.equal(await office.locator('body').evaluate(()=>performance.getEntriesByName('office-preloaded').length),1);
      }else await email.fill('demo@example.invalid');
      await page.getByText(/SEND CODE/).tap();
      // Sign-in must not wait for a mystery download.
@@ -263,16 +266,28 @@ try {
      assert.equal(await office.locator('body[data-walk], #operator').count(),0);
      assert.equal(await page.evaluate(()=>localStorage.getItem('tt.office.relay.1')),null);
      await page.getByLabel('Verification code').fill('123456');
+     const verified=Date.now();
      await page.getByText(/VERIFY/).tap();
      await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
      assert.equal(mysteryRequests,0);
      assert.equal(await office.locator('body').getAttribute('data-retained'),'yes');
      assert.deepEqual(deals,[]);
-     if(scenario==='phoneMystery'){
-       await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap();
+     console.log(scenario,'verify to menu ms',Date.now()-verified);
+     if(scenario==='phoneMystery'||scenario==='deskAccess'){
+       const entered=Date.now();
+       await office.getByRole('button',{name:'EXPLORE OFFICE'}).press('Enter');
+       await office.locator('#paths').waitFor();
+       console.log('Explore to options ms',Date.now()-entered);
+       if(!mobile){
+         await office.locator('button[data-route=desk]').click();
+         assert.deepEqual(errors,[]);
+         console.log('PASS',scenario);
+         continue;
+       }
        await office.locator('button[data-route=story]').tap({timeout:60000});
        await office.locator('body[data-walk]').waitFor({state:'attached'});
-       await office.locator('#shift-transition').waitFor({state:'detached'});
+
+       console.log('Explore to walking ms',Date.now()-entered);
        // Approach the scrap with the same gestures as a phone player.
        const input=await page.context().newCDPSession(page);
        const touch=(type,x,y)=>input.send('Input.dispatchTouchEvent',{

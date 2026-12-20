@@ -74,5 +74,11 @@
   if(!e.detail||!drag?.moved)set(level%3+1)
   drag=null
  }
- return {sync,set,get on(){return on}}
+ function connect(){
+  on=true
+  screen.inert=false
+  screen.style.opacity='1'
+  sync(false,level)
+ }
+ return {sync,set,connect,get on(){return on}}
 }

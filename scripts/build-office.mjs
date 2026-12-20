@@ -1,7 +1,7 @@
 import { build } from 'vite';
 
 const enabled = process.env.VERCEL_ENV
-  ? process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance'].includes(process.env.VERCEL_GIT_COMMIT_REF)
+  ? process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance', 'feat/monitor-performance'].includes(process.env.VERCEL_GIT_COMMIT_REF)
   : process.env.NEXT_PUBLIC_ROOM_PREVIEW === '1';
 
 if (enabled) {

@@ -8,7 +8,7 @@ import {pauseMenu} from './pause.js'
 import {bootOffice} from './phosphor-ui.js'
 const hosted=parent!==window && new URLSearchParams(location.search).get('host')==='1'
 if(!hosted){location.replace('/play?room=1&office=1');throw new Error('Office requires the game host')}
-let station,warmRoom,caseReady,changing=false
+let station,caseReady,changing=false
 if(hosted)window.terminal={draw:(data,c)=>{
  window.terminal.latest=[data,c]
  window.dispatchEvent(new Event('office-frame'))
@@ -523,7 +523,7 @@ function act(k){
    if(mystery)relay.mark(64)
    return window.command?.('reader')
   }
-  endRadio();silence();page='Workstation';scene.setView('app',s.reduce||innerWidth/innerHeight<=1.1)
+  endRadio();silence();page='Workstation';scene.setView('app',!station||s.reduce||innerWidth/innerHeight<=1.1)
   station=bootOffice({scene,el,speak,silence,crt,clickFx,reduced:s.reduce,firstShift,mystery,changeShift})
   if(window.terminal.latest)station.draw(...window.terminal.latest)
   return
@@ -653,11 +653,15 @@ try{
  progress('Building the room',35)
  await paint()
  scene=createScene(document.querySelector('canvas'),el)
+ const room=scene.buildRoom().catch(error=>console.warn('Room preparation failed',error))
  progress('Loading textures and reflections',44)
  await scene.prepare(text=>progress(text,text.startsWith('Setting')?53:61))
  progress('Calibrating the monitor',68)
  await paint()
  await scene.prepareDisplay()
+ progress('Preparing the office',76)
+ try{await scene.warmOffice(await room,progress)}
+ catch(error){console.warn('Room warm-up failed',error)}
  await Promise.race([writing,new Promise(resolve=>setTimeout(resolve,300))])
 }catch(error){
  console.warn('Using compact display',error)
@@ -694,7 +698,6 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
  await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
  canvas.removeEventListener('webglcontextlost',lost)
  delete document.body.dataset.access
- scene.setHardware(false,1)
 }
 function setupShift(){
  firstShift=mystery&&!relay.briefed
@@ -719,19 +722,8 @@ function readCase(){
 async function changeShift(explore){
  if(changing||window.terminal.latest?.[0]?.phase!=='start')return
  changing=true
- const wait=document.createElement('dialog')
- wait.id='office-wait'
- wait.textContent='Checking case progress...'
  try{
-  if(explore){
-   document.body.append(wait)
-   wait.showModal()
-   await readCase()
-   if(!wait.open)return
-   wait.close()
-   if(!await choosePath())return
-   await warmRoom
-  }
+  if(explore&&!await choosePath(readCase()))return
   endRadio()
   silence()
   mystery=explore
@@ -743,30 +735,24 @@ async function changeShift(explore){
    if(document.body.dataset.walk)guideRadio()
   }
  }finally{
-  wait.remove()
-  document.getElementById('shift-transition')?.remove()
   changing=false
  }
 }
 const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
- // Wait for the first signed-in frame. Idle callbacks can still run heavy
- // geometry and shader work between keystrokes in the parent login form.
- warmRoom=new Promise(resolve=>scene.preloadOffice(()=>{},resolve))
  if(resumeShift==='story'||exploreOffice){
   if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
   await readCase()
  }
- scene.setView('title',true)
  loader.remove()
  if(exploreOffice){
+  scene.setView('title',true)
   progress('Office options',100)
   mystery=await choosePath()
  }else{
   mystery=resumeShift==='story'
   document.body.dataset.route=mystery?'story':'desk'
  }
- if(mystery&&exploreOffice)await warmRoom
  scene.beginShift()
  setupShift()
 }
@@ -775,8 +761,14 @@ if(hosted)document.querySelector('canvas').addEventListener('webglcontextlost',(
 if(hosted&&!scene){
  loader.remove();window.command?.('reader')
 }else if(hosted&&(!mystery||resumeShift==='story')){
- loader.remove();go('Title')
- if(!crt.on)power.click()
+ // Already powered at sign-in. Skip the discarded title DOM, power
+ // animation and camera flight when the destination is the live menu.
+ loader.remove()
+ page='Title'
+ cold=false
+ standby()
+ crt.connect()
+ refreshRoom()
  act('enter')
 }else if(scene && !entry && !new URLSearchParams(location.search).has('seated')){
  progress('Entering the office...',100)
@@ -792,6 +784,4 @@ if(hosted&&!scene){
 if(hosted&&scene){
  scene.endShift()
  progress('Workstation ready',100)
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- document.getElementById('shift-transition')?.remove()
 }
