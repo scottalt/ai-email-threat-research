@@ -15,7 +15,7 @@ import { useSigint } from '@/lib/SigintContext';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
 import { playCorrect, playWrong, playFloorClear, playLifeLost } from '@/lib/sounds';
 import { getTimerDuration } from '@/lib/roguelike-gimmicks';
-import { GIMMICK_DEFS, INTEL_WAGER_OPTIONS, ROGUELIKE_FLOORS } from '@/lib/roguelike';
+import { GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
 import type { GimmickId, PerkId, CardModifier } from '@/lib/roguelike';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -35,6 +35,7 @@ interface RoguelikeCardAssignment {
 }
 
 interface FeedbackData {
+  wagerDelta: number;
   correct: boolean;
   isPhishing: boolean;
   explanation: string;
@@ -124,7 +125,6 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Gimmick-specific state ──
   const [wrongShake, setWrongShake] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<'legit' | 'phishing' | null>(null);
-  const [selectedWager, setSelectedWager] = useState<number>(0);
   const [wagerResult, setWagerResult] = useState<{ won: boolean; amount: number } | null>(null);
   const [inspectedFields, setInspectedFields] = useState<Set<string>>(new Set());
   const [freeInspections, setFreeInspections] = useState(0);
@@ -379,8 +379,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const blackoutRedactSubject = isBlackout && cardIndex % 2 !== 0;
 
   // ── CONFIDENCE gimmick / HIGH_ROLLER upgrade (wager from floor 2+) ──
-  const isConfidence = gimmick === 'CONFIDENCE' ||
-    (ownedUpgrades.includes('HIGH_ROLLER') && floor >= 1);
+  const isConfidence = canWager(gimmick, floor, ownedUpgrades);
 
   // ── Finalize run (PATCH) ──
   async function finalizeRun(id: string): Promise<ResultData | null> {
@@ -419,7 +418,6 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
     // If CONFIDENCE gimmick and not a timer expiry, show wager UI first
     if (isConfidence && !timerExpired && phase !== 'wager') {
       setPendingAnswer(userAnswer);
-      setSelectedWager(0);
       setWagerResult(null);
       setPhase('wager');
       answering.current = false;
@@ -434,9 +432,8 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
     };
 
     // Include wager if in confidence mode
-    const effectiveWager = wager > 0 ? wager : selectedWager;
-    if (isConfidence && effectiveWager > 0) {
-      bodyPayload.wager = effectiveWager;
+    if (isConfidence && wager > 0) {
+      bodyPayload.wager = wager;
     }
 
     try {
@@ -476,13 +473,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         shakeTimeoutRef.current = setTimeout(() => setWrongShake(false), 700);
       }
 
-      // Wager result
-      if (isConfidence && effectiveWager > 0) {
-        setWagerResult({
-          won: data.correct,
-          amount: effectiveWager,
-        });
-      }
+      setWagerResult(data.wagerDelta
+        ? { won: data.wagerDelta > 0, amount: Math.abs(data.wagerDelta) }
+        : null);
 
       // Sounds
       if (soundEnabled) {
@@ -596,7 +589,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         }
 
         // Priority 4: Overconfidence (high wager on wrong answer)
-        if (!firedReactive && !data.correct && selectedWager >= 15) {
+        if (!firedReactive && !data.correct && data.wagerDelta <= -15) {
           triggerCustom([pickLine(REACTIVE_LINES.overconfidence)], 'COPY');
           lastReactiveCard.current = cardIndex;
           firedReactive = true;
@@ -647,6 +640,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
     } catch (err) {
       console.error('[RoguelikeRun] Answer failed:', err);
+      showToast('Answer could not be confirmed. Please try again.');
       answering.current = false;
     }
   }
@@ -682,13 +676,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Submit wager ──
   function handleWagerConfirm(amount: number) {
     if (!pendingAnswer) return;
-    setSelectedWager(amount);
     handleAnswer(pendingAnswer, false, amount);
   }
 
   function handleWagerSkip() {
     if (!pendingAnswer) return;
-    setSelectedWager(0);
     handleAnswer(pendingAnswer, false, 0);
   }
 
@@ -1269,6 +1261,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           onSkip={handleWagerSkip}
         />
 
+        {toast && <p role="alert">{toast}</p>}
         {/* Abort during wager */}
         <button
           onClick={onBack}

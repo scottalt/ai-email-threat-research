@@ -39,7 +39,7 @@ interface MatchData {
   oppCards: number;
   myTimeMs: number;
   oppTimeMs: number;
-  myEliminated: boolean;
+  missedCard: number | null;
   oppEliminated: boolean;
   oppPointsDelta: number | null;
   myPointsDeltaFromServer: number | null;
@@ -119,7 +119,7 @@ export function H2HResult({
         else if (stats.rankPoints >= 250) triggerSigint('rank_up_gold');
         else if (stats.rankPoints >= 100) triggerSigint('rank_up_silver');
       } else if (isLoss) {
-        if (reason === 'eliminated') triggerSigint('first_elimination');
+        if (matchData.missedCard !== null) triggerSigint('first_elimination');
         triggerSigint('first_pvp_loss');
         if (stats.winStreak === 0 && stats.losses >= 3) triggerSigint('loss_streak_3');
       }
@@ -130,7 +130,7 @@ export function H2HResult({
       const toxic = getRandomToxicLoss(
         profile.displayName ?? 'operative',
         matchData.oppName ?? (isBot ? 'a f@%king BOT' : 'unknown'),
-        reason === 'eliminated' ? matchData.myCards : undefined,
+        matchData.missedCard ?? undefined,
       );
       triggerCustom(toxic.lines, toxic.button, undefined, null);
     }
@@ -177,6 +177,11 @@ export function H2HResult({
           const myTimeMs = isP1 ? m.player1TimeMs : m.player2TimeMs;
           const oppTimeMs = isP1 ? m.player2TimeMs : m.player1TimeMs;
           const oppId = isP1 ? m.player2Id : m.player1Id;
+          // A slower opponent can still have a perfect record when the race ends.
+          const answers: { playerId: string; cardIndex: number; correct: boolean }[] = data.answers ?? [];
+          const missed = answers.find(a => a.playerId === playerId && a.correct === false);
+          const opponentMissed = answers.some(a => a.playerId === oppId && a.correct === false);
+          const won = (m.winnerId ?? winnerId) === playerId;
           const oppPointsDelta = isP1 ? m.player2PointsDelta : m.player1PointsDelta;
           const serverMyDelta = isP1 ? m.player1PointsDelta : m.player2PointsDelta;
 
@@ -202,8 +207,8 @@ export function H2HResult({
             oppCards,
             myTimeMs,
             oppTimeMs,
-            myEliminated: !isWin && reason === 'eliminated',
-            oppEliminated: isWin && oppCards < H2H_CARDS_PER_MATCH,
+            missedCard: won ? null : missed?.cardIndex ?? (reason === 'eliminated' ? myCards : null),
+            oppEliminated: won && (opponentMissed || (isBot && reason === 'eliminated')),
             oppPointsDelta: oppPointsDelta ?? null,
             myPointsDeltaFromServer: serverMyDelta ?? null,
             serverWinnerId: m.winnerId ?? null,
@@ -250,7 +255,7 @@ export function H2HResult({
     load();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, playerId, isWin, reason, loading]);
+  }, [matchId, playerId, winnerId, isBot, reason, loading]);
 
   // Derive old rank from current points minus delta (prefer server-computed delta)
   const effectiveDelta = matchData?.myPointsDeltaFromServer ?? myPointsDelta;
@@ -296,10 +301,12 @@ export function H2HResult({
   if (matchData) {
     if (isWin) {
       subtitle = `${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct in ${formatTime(matchData.myTimeMs)}`;
-    } else if (reason === 'eliminated') {
-      subtitle = `Wrong answer on card ${matchData.myCards + 1}/${H2H_CARDS_PER_MATCH}`;
+    } else if (matchData.missedCard !== null) {
+      subtitle = `Wrong answer on card ${matchData.missedCard + 1}/${H2H_CARDS_PER_MATCH}`;
     } else if (reason === 'forfeit') {
       subtitle = 'Match forfeited';
+    } else if (isLoss && matchData.oppCards === H2H_CARDS_PER_MATCH) {
+      subtitle = `${matchData.oppName} finished first. You got ${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct.`;
     } else {
       subtitle = `${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct in ${formatTime(matchData.myTimeMs)}`;
     }
@@ -364,8 +371,8 @@ export function H2HResult({
                 {matchData.myBadgeName && <div className="text-[var(--c-accent)] text-[10px] tracking-widest">{matchData.myBadgeName}</div>}
               </div>
             </div>
-            <span className={`text-xs font-mono shrink-0 ${matchData.myEliminated ? 'text-[#ff3333]' : 'text-[var(--c-primary)]'}`}>
-              {matchData.myEliminated
+            <span className={`text-xs font-mono shrink-0 ${matchData.missedCard !== null ? 'text-[#ff3333]' : 'text-[var(--c-primary)]'}`}>
+              {matchData.missedCard !== null
                 ? `${matchData.myCards}/${H2H_CARDS_PER_MATCH} eliminated`
                 : `${matchData.myCards}/${H2H_CARDS_PER_MATCH} · ${formatTime(matchData.myTimeMs)}`
               }
