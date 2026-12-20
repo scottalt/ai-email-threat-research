@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { NAV_LINKS } from './NavBar';
 import { getCtx, isSfxEnabled } from '@/lib/sounds';
 import { ambience, switchSound } from '@/lib/room-ambience';
-import { officeRequested } from '@/lib/room-preview';
+import { officeRequested, roomRequested } from '@/lib/room-preview';
 import styles from './RoomPilot.module.css';
 
 type Receiver = { power: (on: boolean, level?: number) => void; wide: () => void; setRoom: (lit: boolean, voice: boolean) => void; focus: () => void; pulse: (beat: number) => void };
@@ -172,9 +172,8 @@ export function RoomPilot({ children, access }: {
   }, [classic, enter]);
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('room') !== '1') return;
-    if (!attempt && process.env.NEXT_PUBLIC_ROOM_PREVIEW === '1'
-        && new URLSearchParams(location.search).get('office') === '1') {
+    if (!roomRequested()) return;
+    if (!attempt && officeRequested()) {
       queueMicrotask(() => {
         if (cancelled.current) return;
         try { sessionStorage.setItem('tt.office.visited', '1'); } catch {}

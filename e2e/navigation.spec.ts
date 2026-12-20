@@ -11,7 +11,7 @@ test.describe('Navigation & UI', () => {
   });
 
   test('game page loads with play button', async ({ page }) => {
-    await page.goto('/play');
+    await page.goto('/play?room=0');
     // Match "[ PLAY ]" or "[ RESEARCH MODE ]" or "[ LOG IN / SIGN UP TO PLAY ]" but not "HOW_TO_PLAY"
     await expect(page.getByRole('button', { name: /^\[.*(?:play|research mode|sign up).*\]$/i })).toBeVisible({ timeout: 15_000 });
   });
@@ -26,14 +26,14 @@ test.describe('Navigation & UI', () => {
     const graduatedUser = await ensureTestUser(TEST_GRADUATED_EMAIL);
     await seedGraduatedUser(graduatedUser.id);
     await injectSession(page, supabaseUrl, graduatedUser.accessToken, graduatedUser.refreshToken);
-    await page.goto('/play');
+    await page.goto('/play?room=0');
 
     const dailyTab = page.getByText(/daily/i).first();
     await expect(dailyTab).toBeVisible({ timeout: 15_000 });
   });
 
   test('game nav bar hidden when signed out', async ({ page }) => {
-    await page.goto('/play');
+    await page.goto('/play?room=0');
     // Game NavBar should not be visible for unauthenticated users
     // Landing page has its own nav, but the game NavBar (with HOME link) should be hidden
     const gameNav = page.locator('nav').filter({ hasText: 'HOME' });
@@ -44,7 +44,7 @@ test.describe('Navigation & UI', () => {
     const graduatedUser = await ensureTestUser(TEST_GRADUATED_EMAIL);
     await seedGraduatedUser(graduatedUser.id);
     await injectSession(page, supabaseUrl, graduatedUser.accessToken, graduatedUser.refreshToken);
-    await page.goto('/play');
+    await page.goto('/play?room=0');
     // NavBar renders two <nav> elements (desktop + mobile), use first()
     const gameNav = page.locator('nav').filter({ hasText: 'HOME' }).first();
     await expect(gameNav).toBeVisible({ timeout: 10_000 });

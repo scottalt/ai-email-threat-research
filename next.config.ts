@@ -3,11 +3,15 @@ import type { NextConfig } from "next";
 const isProd = process.env.NODE_ENV === 'production';
 
 const roomPreview = process.env.VERCEL_ENV
-      ? (process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0')
+      ? (process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover', 'feat/dev-office-default'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0')
       : process.env.NEXT_PUBLIC_ROOM_PREVIEW ?? '0';
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_ROOM_PREVIEW: roomPreview },
+  env: {
+    NEXT_PUBLIC_ROOM_PREVIEW: roomPreview,
+    NEXT_PUBLIC_OFFICE_DEFAULT: process.env.VERCEL_ENV === 'preview' &&
+      ['dev', 'feat/dev-office-default'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0',
+  },
   async headers() {
     const paths = roomPreview === '1' ? ['/(.*)', '/office/index.html'] : ['/(.*)'];
     return paths.map(source => ({

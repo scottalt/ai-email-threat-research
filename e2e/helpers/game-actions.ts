@@ -5,7 +5,7 @@ export async function openPlay(page: Page): Promise<void> {
   const advance = page.locator('.sigint-box').getByRole('button');
   // Consecutive briefings can reuse the same button without hiding it.
   await page.addLocatorHandler(advance, () => advance.click(), { noWaitAfter: true });
-  await page.goto('/play');
+  await page.goto('/play?room=0');
 }
 
 /**
