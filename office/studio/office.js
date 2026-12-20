@@ -1,3 +1,4 @@
+import {nightShift} from './night-shift.js'
 import {relay,evidence} from './relay.js'
 import {rackParts} from './rack.js'
 import {documentArt} from './documents.js'
@@ -408,6 +409,9 @@ export function* buildOffice({
   T(coat,binding,.474,-.475,.491,.531,.239,.061,.022).rotation.z=-.37
   k(W,.65,5.02,-.33,3.16,6.2,0xffffff,.58,false,true)
   yield
+  const clock=nightShift({back:ae,right:ie,left:re,coat,texture,mat,mesh,group:w,box:T,rod:E,
+    dark:P,brass,wood:z,cloth:finish.cloth,shade:k})
+  yield
   let me = texture(128, 256, (e) => {
     for (let t = 0; t < 256; t++) {
       let n = 21 + t * 0.17,
@@ -570,6 +574,19 @@ export function* buildOffice({
   k(tt, 0, -0.151, 0, 4, 0.97, 0xffffff, 0.99, !0, !0)
   // Uneven folds, with ridges shared at coincident triangle vertices.
   yield
+  const pulp=texture(512,512,c=>{
+   c.fillStyle='#efe6d0';c.fillRect(0,0,512,512)
+   c.fillStyle='#9f5146';c.fillRect(38,45,437,4)
+   for(let row=0;row<18;row++){
+    c.fillStyle='#675c53'
+    for(let x=55;x<422-(row*39)%147;x+=19)c.fillRect(x,70+row*22,9+(x+row)%9,5)
+   }
+   for(let y=13;y<512;y+=29){
+    c.fillStyle='#60594a';c.beginPath();c.arc(18,y,5,0,7);c.fill()
+   }
+   O(c,30)
+  })
+  const crumpled=mat(0xfff8ee,{map:pulp,normalMap:finish.plaster.normalMap,roughness:.94,flatShading:true})
   const scrap=mat(0xe2d6b7,{normalMap:finish.plaster.normalMap,roughness:1,flatShading:true})
   function crumple(radius,seed){
     const geo=new DodecahedronGeometry(radius,4),pos=geo.attributes.position
@@ -583,11 +600,21 @@ export function* buildOffice({
   }
   let nt = w(-3.24, -6, 4.4)
   E(nt,P,0,-.96,0,.63,.071)
+  k(C,-3.24,-6.996,4.4,2.54,2.53,0xffffff,.92,true,true)
+  const ribbed=texture(1024,448,c=>{
+   c.fillStyle='#47565a';c.fillRect(0,0,1024,448)
+   for(let x=0;x<1024;x+=32){
+    const gradient=c.createLinearGradient(x,0,x+27,0)
+    for(const [at,col] of [[0,'#637378'],[.25,'#3e5153'],[.76,'#344144'],[1,'#798580']])gradient.addColorStop(at,col)
+    c.fillStyle=gradient;c.beginPath();c.roundRect(x,60,26,365,12);c.fill()
+   }
+   O(c,22)
+  })
   mesh(
-    new CylinderGeometry(0.92, 0.64, 2, 32, 1, !0),
-    mat(4675413, {
+    new CylinderGeometry(0.92, 0.64, 2, 80, 1, !0),
+    mat(0xc7d1d0, {
       side: 2,
-      map: M.map,
+      map:ribbed, bumpMap:ribbed, bumpScale:.09,
       normalMap: finish.alloy.normalMap,
       normalScale: new Vector2(0.21, 0.21),
       metalness: 0.34,
@@ -601,7 +628,7 @@ export function* buildOffice({
   for (let e = 0; e < 7; e++)
     mesh(
       crumple(.32,e),
-      scrap,
+      e%3?crumpled:scrap,
       Math.sin(e * 4) * 0.42,
       0.33 + e * 0.054,
       Math.cos(e * 4) * 0.42,
@@ -617,7 +644,7 @@ export function* buildOffice({
       nt,
     ).rotation.x = Math.PI / 2
   yield
-  let q = mesh(crumple(.22,8), scrap, -1, -6.797, 5.28, C),
+  let q = mesh(crumple(.22,8), crumpled, -1, -6.797, 5.28, C),
     rt = w(-4.9, -3.06, 4.8)
   ;(T(rt, z, 0, 0, 0, 4.85, 1.1, 0.24, 0.05),
     T(rt, brass, 0, 0, 0.24, 1.42, 0.16, 0.29, 0.04),
@@ -1120,6 +1147,12 @@ export function* buildOffice({
   }
   const interact={
     busy:()=>rr||ir,
+    page(){
+      if(!paperSide)return null
+      const faces=documents[held].children
+      const face=held<pt.length?(paperSide===1?faces[1]:faces[2]?.children[0]):faces[paperSide-1]
+      return face?.material?.map?.image
+    },
     available:id=>id!=="Toss"||Q<0,
     label(id){
       if(id==='Phone')return nr?'Hang up':relay.both?'Call Operations / 06':'Answer phone'
@@ -1546,6 +1579,7 @@ export function* buildOffice({
         const walking=root.hasAttribute("data-walk")
         if(chair.visible!==walking)renderer.shadowMap.needsUpdate=true
         chair.visible=walking
+        clock(n)
         walker.camera(Z)
         if(walking)interact.frame()
         return Z

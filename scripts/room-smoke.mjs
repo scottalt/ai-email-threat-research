@@ -147,6 +147,31 @@ try {
        await office.locator('[data-route=story]').tap();
        await office.locator('body[data-walk]').waitFor({state:'attached'});
        await office.locator('#shift-transition').waitFor({state:'detached'});
+       // Approach the scrap with the same gestures as a phone player.
+       const input=await page.context().newCDPSession(page);
+       const touch=(type,x,y)=>input.send('Input.dispatchTouchEvent',{
+         type,touchPoints:x==null?[]:[{x,y}]
+       });
+       const stick=await office.locator('.stick').boundingBox();
+       const use=office.locator('#use-object');
+       await touch('touchStart',65,250);
+       await touch('touchMove',50,600);
+       await touch('touchEnd');
+       await touch('touchStart',stick.x+stick.width/2,stick.y+10);
+       try{await use.filter({hasText:'Read scrap'}).waitFor();}
+       finally{await touch('touchEnd');}
+       await use.tap();
+       await office.locator('#read-detail').tap();
+       const sheet=office.locator('#detail-sheet');
+       await sheet.waitFor();
+       assert.equal(await sheet.evaluate(canvas=>canvas.width),1440);
+       assert.equal(await office.locator('#field-goal').isVisible(),false);
+       await use.tap();
+       await use.filter({hasText:'Toss in bin'}).waitFor();
+       await page.keyboard.press('z');
+       await sheet.waitFor({state:'hidden'});
+       await use.tap();
+       await office.locator('#field-goal').waitFor();
      }else{
        await office.locator('[data-route=desk]').tap();
        await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();

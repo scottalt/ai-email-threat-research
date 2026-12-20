@@ -12,6 +12,25 @@ export function operator({root,refresh,still,interact}) {
  root.append(hud)
  const [help,stick,actions]=hud.children
  const [use,sit]=actions.children
+ const enlarge=document.createElement('button')
+ enlarge.id='read-detail';enlarge.hidden=true
+ const reader=document.createElement('canvas')
+ reader.id='detail-sheet';reader.hidden=true
+ hud.append(reader);actions.append(enlarge)
+ let currentPage=null
+ function showPage(source,expanded){
+  currentPage=source
+  hud.toggleAttribute('data-reading',!!source)
+  enlarge.hidden=!source
+  reader.hidden=!expanded
+  enlarge.textContent=(touch.matches?'':'[ Z ]   ')+(expanded?'Zoom out':'Enlarge')
+  enlarge.setAttribute('aria-pressed',String(expanded))
+  if(expanded){
+   reader.width=source.width;reader.height=source.height
+   reader.getContext('2d').drawImage(source,0,0)
+  }else reader.width=reader.height=1
+ }
+ enlarge.onclick=()=>{if(currentPage)showPage(currentPage,reader.hidden)}
  const page=document.createElement('article')
  page.hidden=true;page.id='walk-page';page.innerHTML='<small></small><h2></h2><p></p>'
  hud.append(page)
@@ -25,6 +44,7 @@ export function operator({root,refresh,still,interact}) {
  let drag,mouse,active=false,raf,near='',motion=0,lockPending=false
  const reset=()=>{keys.clear();drag=mouse=null;dx=dz=vx=vz=0;stick.firstChild.style.transform=''}
  const stop=()=>{
+  showPage(null,false)
   near='';use.hidden=true;sit.hidden=false
   if(active)interact.reset()
   inspectRack=false;zoom=0;active=false;hud.hidden=true;root.removeAttribute('data-walk');cancelAnimationFrame(raf);reset()
@@ -66,6 +86,11 @@ export function operator({root,refresh,still,interact}) {
  function keydown(e){
   if(paused||!active||e.ctrlKey||e.metaKey||e.altKey)return
   const key=e.key.toLowerCase()
+  if(key==='z'&&currentPage){
+   e.preventDefault();e.stopImmediatePropagation()
+   if(!e.repeat)enlarge.click()
+   return
+  }
   if(!['w','a','s','d','e','escape','shift','enter'].includes(key))return
   e.preventDefault();e.stopImmediatePropagation()
   if(e.repeat)return
@@ -89,6 +114,7 @@ export function operator({root,refresh,still,interact}) {
  listen(document.documentElement,'pointerleave',()=>{mouse=null})
  listen(pan,'lostpointercapture',()=>{drag=null})
  function look(x,y){
+  if(currentPage)return
   const gain=Number(root.dataset.sensitivity)||1
   aimX-=x*gain
   aimY=clamp(aimY+y*gain,-1.38,1.4)
@@ -173,6 +199,8 @@ export function operator({root,refresh,still,interact}) {
   zoom=still()||Math.abs(zoom-target)<.002?target:damp(zoom,target,12,dt)
   if(inspectRack)label='Step back'
   const changed=interact.tick(dt,next,length>0)||zoom!==prevZoom
+  const sheet=interact.page()
+  if(sheet!==currentPage)showPage(sheet,!!sheet&&!reader.hidden)
   if(next!==near||changed){
    if(next&&next!=='Rack'&&next!=='Desk')label=interact.label(next)
    near=next;use.hidden=!near;sit.hidden=!!near&&(!touch.matches||near==='Desk')

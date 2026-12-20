@@ -67,3 +67,21 @@ body[data-paused] #incoming-radio{display:none}
 @media(max-height:530px){#incoming-radio{top:14%;padding:5px 12px;font-size:12px}}
 
 @media(max-width:540px){body:has(#incoming-radio):not([data-walk]) #explore{display:none}}
+
+/* Keep the crosshair and objective off the paper. The reading view uses
+   the original print texture at display resolution, independent of WebGL. */
+body[data-walk]:has(#operator[data-reading]) #field-goal,
+#operator[data-reading] .walkHelp,#operator[data-reading]:after {display:none!important}
+#operator #detail-sheet:not([hidden]){position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;padding:3vh 3vw max(15vh,92px);object-fit:contain;background:#060e0e}
+#operator[data-reading] .walkActions{z-index:2;bottom:max(3%,env(safe-area-inset-bottom))}
+#operator[data-reading] #read-detail{pointer-events:auto;border-color:#b5d0bf80;color:#d0ecdb;background:#0a211cee}
+body:has(#detail-sheet:not([hidden])) :is(#case-save,#incoming-radio,#operator .stick){visibility:hidden}
+@media(pointer:coarse),(max-width:850px){
+ #operator[data-reading] .walkActions{flex-direction:row;justify-content:center;left:0;right:0;gap:6px}
+ #operator[data-reading] .walkActions button,#operator[data-reading] .walkActions #use-object{font-size:12px;padding:8px}
+ #operator[data-reading] .stick{bottom:12%;width:74px;height:74px}
+ #operator[data-reading] .stick i{width:28px;height:28px}
+}
+
+body:has(#operator[data-reading]) #case-save{top:max(8px,env(safe-area-inset-top));bottom:auto}
+#operator[data-reading] #read-detail[aria-pressed=true]{background:#10342d;color:#d4ffe8}
