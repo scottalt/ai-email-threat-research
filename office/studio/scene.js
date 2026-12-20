@@ -653,10 +653,79 @@ export function createScene(canvas,screen,root=document.body){
   }
   await paint()
  }
+ // Generate the same objects used by open(), yielding between desk props.
+ // Only the visual assets are prepared; no story events or input handlers.
+ function* warmOffice(){
+  let room
+  while(!(room=tools.buildBatch()))yield
+  yield
+  // Compile the extra lighting variants, then hide the group again before
+  // any visible frame. Three collects lights synchronously in compileAsync.
+  let compiled
+  room.visible=true
+  try{compiled=renderer.compileAsync(scene,camera)}
+  finally{room.visible=false}
+  compiled.catch(()=>{}) // normal rendering will retry on entry
+  yield
+  const maps=new Set()
+  // Keep close-up evidence textures off the GPU until inspected.
+  for(const child of room.children)child.traverseVisible(object=>{
+   const material=object.material
+   if(material)for(const value of Object.values(material)){
+    if(value?.isCanvasTexture)maps.add(value)
+   }
+  })
+  for(const map of maps){
+   renderer.initTexture(map)
+   yield
+  }
+ }
+ let cancelPreload
+ function preloadOffice(){
+  if(!tools||disposed||cancelPreload)return
+  const work=warmOffice()
+  let id,stopped=false,quietUntil=0
+  // No field contents cross into the room. Let the player finish typing.
+  const pause=()=>{quietUntil=performance.now()+300}
+  parent.addEventListener('office-input',pause)
+  const idle=typeof window.requestIdleCallback==='function'
+  function schedule(){
+   id=idle?window.requestIdleCallback(step,{timeout:160}):setTimeout(step,32)
+  }
+  function step(deadline){
+   if(stopped||disposed||gpu.isContextLost())return
+   if(document.hidden||performance.now()<quietUntil||(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3)){
+    schedule();return
+   }
+   try{
+    const start=performance.now()
+    do{
+     if(work.next().done){
+      parent.removeEventListener('office-input',pause)
+      performance.mark('office-preloaded')
+      return
+     }
+    }while(performance.now()-start<4&&(!deadline||deadline.timeRemaining()>3))
+    schedule()
+   }catch(error){
+    parent.removeEventListener('office-input',pause)
+    console.warn('Office warm-up stopped',error)
+   }
+  }
+  cancelPreload=()=>{
+   stopped=true
+   parent.removeEventListener('office-input',pause)
+   if(idle)window.cancelIdleCallback(id)
+   else clearTimeout(id)
+   work.return()
+  }
+  schedule()
+ }
  return {
+  preloadOffice,
   // Title, power, camera and tube updates used to submit separate full room
   // renders before the browser could show even one of those frames.
-  beginShift(){switching=true;cancelAnimationFrame(frame)},
+  beginShift(){cancelPreload?.();switching=true;cancelAnimationFrame(frame)},
   endShift(){
    switching=false
    cancelAnimationFrame(frame)
@@ -718,6 +787,7 @@ export function createScene(canvas,screen,root=document.body){
   if(next==='intro'){lastIntro=null;elapsed=0;zoom=0;screen.style.visibility='hidden'}
   view=next;from=zoom;start=performance.now()-(instant&&next!=='intro'?800:0);draw(performance.now())
  },dispose(){
+  cancelPreload?.()
   if(pendingFrame)gpu.deleteSync(pendingFrame)
   cancelAnimationFrame(liftFrame)
   if(blinds)blinds.onkeydown=blinds.onclick=blinds.onpointerdown=blinds.onpointermove=blinds.onpointerup=blinds.onpointercancel=blinds.onlostpointercapture=null

@@ -663,6 +663,7 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
  document.body.dataset.access=''
  scene.setHardware(true,1)
  scene.setView('access',true)
+ scene.preloadOffice()
  const lost=()=>{
   el.removeAttribute('data-access-ready')
   parent.dispatchEvent(new Event('office-glass'))
@@ -682,7 +683,11 @@ if(hosted&&scene){
  if(resumeShift==='story'||resumeShift==='desk'){
   document.body.dataset.route=resumeShift
   mystery=resumeShift==='story'
- }else mystery=await choosePath()
+ }else{
+  // Returning players skip login. Use their time at the chooser as well.
+  scene.preloadOffice()
+  mystery=await choosePath()
+ }
  scene.beginShift()
  if(!mystery)firstShift=false
  else journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,

@@ -1,4 +1,4 @@
-import {office} from './office.js'
+import {buildOffice} from './office.js'
 import * as T from 'three'
 import './afterhours.css'
 
@@ -152,7 +152,17 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
   click();refresh(false)
   if(!sips||sips===5)react('brew',sips?'Empty. You can stop checking.':'Fresh pot. I missed that smell.')
  }
- let annex,visited=false
+ let annex,building,visited=false
+ function buildBatch(){
+  if(annex)return annex.room
+  building??=buildOffice({...world,deskAction,mesh,box,texture,mat,desk,root,still,refresh,react,send,remember,memory})
+  const step=building.next()
+  if(step.done){
+   annex=step.value
+   building=null
+   return annex.room
+  }
+ }
  function open(id){
   if(!still()&&active!==id)root.querySelector('canvas').animate([{filter:'blur(4px) brightness(.62)',scale:'1.06'},{filter:'none',scale:'1'}],{duration:390,easing:'ease-out'})
   if(active==='office')annex?.close()
@@ -162,7 +172,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
   for(const b of tools.children)b.setAttribute('aria-pressed',String(b.dataset.tool===id))
   panel.replaceChildren()
   if(id==='office'){
-   annex??=office({...world,deskAction,mesh,box,texture,mat,desk,root,still,refresh,react,send,remember,memory})
+   while(!annex)buildBatch()
    annex.open(panel)
   }
   if(id==='cup'||id==='disk'){
@@ -220,7 +230,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
  tray.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'&&!tools.hidden)toggle.click()}
  const shots={cup:[[4.49,1.05,5.36],[3.45,-.98,2.15]],disk:[[-2.32,-.43,5.37],[-2,-1.9,1.7]],lamp:[[-3.35,1.03,4.7],[-3.78,1.08,.72]],radio:[[3.41,-.16,2.75],[3.91,-.62,.2]]}
  const lens=new T.PerspectiveCamera(40,1,.05,120)
- return {get reading(){return active==='book'},camera(base){
+ return {buildBatch,get reading(){return active==='book'},camera(base){
   if(active==='office')return annex.draw()
   if(!shots[active])return base
   const [eye,target]=shots[active]

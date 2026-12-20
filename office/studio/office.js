@@ -27,7 +27,7 @@ import {
   CubeCamera,
   PerspectiveCamera,
 } from 'three'
-export function office({
+export function* buildOffice({
   deskAction,print,
   scene,
   group,
@@ -52,8 +52,11 @@ export function office({
   powered,
   renderer,
 }) {
-  let C = put(new Group(), 0, 0, 0),
-    w = (e, t, n, r = 0, i = C) => {
+  // The desk can render between batches. Never expose half-built geometry
+  // or add the office lights to the login camera.
+  const C = put(new Group(), 0, 0, 0)
+  C.visible = false
+  const w = (e, t, n, r = 0, i = C) => {
       let a = put(new Group(), e, t, n, i)
       return ((a.rotation.y = r), a)
     },
@@ -163,6 +166,7 @@ export function office({
       e,
     )
   }
+  yield
   let re = w(-12, 0, 7, Math.PI / 2),
     ie = w(12, 0, 7, -Math.PI / 2),
     ae = w(0, 0, 18, Math.PI)
@@ -204,6 +208,7 @@ export function office({
     T(wall,N,0,-2.297,.266,24,.025,.065)
     for(const x of [-11.68,11.68])T(wall,M,x,-.03,.21,.15,13.8,.19)
   }
+  yield
   const duct=ventsMaterial()
   for(const x of [-6,6]){
     T(C,P,x,5.489,14.6,1.52,.05,3.94)
@@ -242,6 +247,7 @@ export function office({
   }
   // One cached shadow projection per overhead fitting. The cool light
   // grazes the rack; the warm beam crosses the desk and chair.
+  yield
   const roomKeys=[]
   function overhead(color,power,x,z,tx,ty,tz,angle){
     const spot=put(new SpotLight(color,power,23,angle,.72,2),x,5.96,z,C)
@@ -308,6 +314,7 @@ export function office({
         T(r, e % 3 ? B : V, 0, 0, -0.27 - e * 0.19, 2, 1.32, 0.097)
     }
   }
+  yield
   let le = w(0, -1.42, 0.28, 0, ae)
   ;(T(le, black, 0, 0, 0, 5.9, 11.23, 0.38),
     T(le, z, 0, 0, 0.2, 5.46, 10.95, 0.18),
@@ -339,6 +346,7 @@ export function office({
     put(new PointLight(0xffae6e, 20, 9), -0.7, 2.2, 3.3, le))
   T(le,brass,0,1.95,.372,3.88,.99,.04,.019)
   for(const x of [-1.85,1.85])E(le,N,x,1.95,.41,.036,.032).rotation.x=Math.PI/2
+  yield
   let W = w(-5.6, -6.87, 1.75, 0, ae)
   ;(E(W, z, 0, 4, 0, 0.12, 8), E(W, M, 0, 0.1, 0, 1, 0.18))
   for (let e = -1; e <= 1; e++)
@@ -399,6 +407,7 @@ export function office({
   pocketCard.rotation.z=-.37
   T(coat,binding,.474,-.475,.491,.531,.239,.061,.022).rotation.z=-.37
   k(W,.65,5.02,-.33,3.16,6.2,0xffffff,.58,false,true)
+  yield
   let me = texture(128, 256, (e) => {
     for (let t = 0; t < 256; t++) {
       let n = 21 + t * 0.17,
@@ -429,10 +438,12 @@ export function office({
   })
   const vents=mat(0xc9cfc9,{map:grille,bumpMap:grille,bumpScale:.18,roughness:.67,metalness:.23})
   const casework=mat(0xcddbe4,{...finish.panel,roughness:.86,metalness:.26})
+  yield
   const rack=rackParts(texture,mat,finish)
   const banks=[]
   let blink=-1
   for (let e = 0; e < 2; e++) {
+    yield
     let t = w(1.6 + e * 3.55, -1.6, 1.9, 0, ie)
     rack.fit(t,N,P)
     k(t,0,-5.398,1.52,4.46,2.69,0xffffff,.93,true,true)
@@ -499,6 +510,7 @@ export function office({
   }
   }
   put(new PointLight(9487326, 9, 7), 0.3, -3.32, 5.84, C)
+  yield
   let ge = w(3.6, -4.79, 3)
   for (let e of [-0.94, 0.94]) T(ge, N, e, 0, 1.782, 0.036, 4.02, 0.023)
   ne(ge, 0, 0.137, 1.782, 1.6, 0.28, [`TT  /  MODEL 86`], `#373f3d`, `#fae8bd`)
@@ -557,6 +569,7 @@ export function office({
   }
   k(tt, 0, -0.151, 0, 4, 0.97, 0xffffff, 0.99, !0, !0)
   // Uneven folds, with ridges shared at coincident triangle vertices.
+  yield
   const scrap=mat(0xe2d6b7,{normalMap:finish.plaster.normalMap,roughness:1,flatShading:true})
   function crumple(radius,seed){
     const geo=new DodecahedronGeometry(radius,4),pos=geo.attributes.position
@@ -603,6 +616,7 @@ export function office({
       0,
       nt,
     ).rotation.x = Math.PI / 2
+  yield
   let q = mesh(crumple(.22,8), scrap, -1, -6.797, 5.28, C),
     rt = w(-4.9, -3.06, 4.8)
   ;(T(rt, z, 0, 0, 0, 4.85, 1.1, 0.24, 0.05),
@@ -666,6 +680,7 @@ export function office({
       `EXT  06`,
     ]).rotation.x = -Math.PI / 2),
     T(it, V, 1.22, 0.583, -0.35, 0.16, 0.047, 0.09, 0.018))
+  yield
   let ot = []
   for (let e = 0; e < 120; e++) {
     let t = e / 119
@@ -731,6 +746,7 @@ export function office({
     st.geometry.dispose(),
     (st.geometry = ct),
     (st.material.side = 2))
+  yield
   let ut = w(7.1, desk, 2.36, -0.7)
   ;(k(ut, 0, 0.014, 0, 3.95, 2.43, 0xffffff, 0.95, !0, !0),
     T(ut, N, 0, 0.806, 0, 2.25, 0.038, 1.24, 0.018),
@@ -789,6 +805,7 @@ export function office({
   ),
     T(ut, N, 0, 0.919, -0.635, 2.27, 0.19, 0.088, 0.02))
   for (let e of [-1.095, 1.095]) T(ut, P, e, 0.922, 0, 0.041, 0.18, 1.17, 0.013)
+  yield
   let ft = texture(768, 768, (e) => {
     for (let [t, n, r, i] of [
       [-10, 9, 4, 7],
@@ -836,8 +853,9 @@ export function office({
   }
   for (let e = 0; e < 26; e++)
     T(ut, black, -1.04 + e * 0.082, 0.46, 0.789, 0.039, 0.092, 0.02)
+  yield
   let J = w(0, 0, 0),
-    pt = [
+    printouts = [
       [
         `IDENTIFICATION`,
         `M.  /  NIGHT DESK`,
@@ -859,10 +877,13 @@ export function office({
       ],
       [`DISK   02`, `DIAGNOSTICS`, `READ ONLY`],
       [`DISK   03`, `VOICE PRINT`, `READ ONLY`],
-    ].map((e, t) => {
+    ]
+  const pt = []
+  for(const [t,e] of printouts.entries()){
+      yield
       let n = w(0, 0, 0, 0, J),
         r = t >= 4
-      return (
+      ;(
         T(n, r ? P : t===0 ? ee : scrap, 0, 0, 0, r?2.16:2.036, r ? 2.16 : 2.718, 0.07, 0.032),
         ne(
           n,
@@ -900,11 +921,12 @@ export function office({
         r && T(n,black,.26,.81,.066,.19,.356,.012),
         r && T(n,P,-.89,.88,.04,.141,.153,.02),
         r && T(n,N,.883,.863,.04,.132,.128,.02),
-        (n.visible = !1),
-        n
+        (n.visible = !1)
       )
-    }),
-    mt = texture(1024, 672, () => {}),
+      pt.push(n)
+  }
+  yield
+  let mt = texture(1024, 672, () => {}),
     Y = mt.image.getContext(`2d`),
     ht = group.getObjectByName(`Glass`),
     X = new MeshStandardMaterial({
@@ -1034,8 +1056,8 @@ export function office({
     or = document.createElement(`div`)
   ;((or.id = `pan-room`),
     (or.hidden = !0),
-    or.setAttribute(`aria-label`, `Drag to look around the office`),
-    root.querySelector(`main`).append(or))
+    or.setAttribute(`aria-label`, `Drag to look around the office`))
+  yield
   const chair=deskChair(C,texture,finish)
   C.traverse(o=>{
     if(!o.isMesh||!o.material.isMeshStandardMaterial||o.material.transparent)return
@@ -1047,6 +1069,7 @@ export function office({
   // Keep the walking camera and pointer lock while sliding out the tray.
   // Reading the slip never takes movement controls away from the player.
   let paperSide=0,slide=0,liftNote=0,turnNote=0,dirty=false
+  yield
   const slip=pt[3]
   const topSheet=mesh(new PlaneGeometry(1.38,1.81),slip.children[1].material,-.24,.139,-1.11,rt)
   topSheet.rotation.set(-Math.PI/2,.02,-.13)
@@ -1226,7 +1249,7 @@ export function office({
       Z.userData.focus=distance*.38
     }
   }
-  const walker=operator({root,refresh,still,interact})
+  let walker
   function sr(e, t) {
     let n = memory.found || 0,
       r = 1 << e
@@ -1527,7 +1550,12 @@ export function office({
         if(walking)interact.frame()
         return Z
       },
+      room: C,
       open(e) {
+        if(!walker){
+          root.querySelector('main').append(or)
+          walker=operator({root,refresh,still,interact})
+        }
         renderer.shadowMap.needsUpdate=true
         ;((pn = e),
           (on = C.visible = !0),
@@ -1558,7 +1586,7 @@ export function office({
           (dn = null))
       },
       dispose() {
-        walker.dispose()
+        walker?.dispose()
         roomKeys.forEach(l=>l.shadow.dispose())
         ;(clearTimeout(mn),
           or.remove(),

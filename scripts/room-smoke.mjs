@@ -11,7 +11,8 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneMystery','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+  const login=scenario==='phoneAccess'||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
   const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
@@ -44,7 +45,7 @@ try {
    }
    return route.fulfill({json});
   });
-  if(scenario!=='phoneAccess')await page.addInitScript(()=>{
+  if(!login)await page.addInitScript(()=>{
     sessionStorage.setItem('bootSeen','1');
     sessionStorage.setItem('p:fixture:sigint_spoke','1');
     document.cookie='sb-127-auth-token='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))+'; path=/play';
@@ -52,7 +53,7 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
-   if(scenario==='phoneAccess'){
+   if(login){
      await page.goto(base+'/play?room=1&office=1');
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      await page.locator('[data-glass]').waitFor({state:'attached',timeout:60000});
@@ -60,12 +61,25 @@ try {
      await page.getByText(/Sign in or create/).tap();
      await page.getByLabel('Email address').fill('demo@example.invalid');
      await page.getByText(/SEND CODE/).tap();
+     // Waiting for the email is an opportunity to warm the room. There
+     // must be no player controls or story progress before choosing a shift.
+     const room=await page.locator('iframe[title="Threat Terminal office"]').elementHandle();
+     const frame=await room.contentFrame();
+     await frame.waitForFunction(()=>performance.getEntriesByName('office-preloaded').length>0,null,{timeout:30000});
+     assert.equal(await office.locator('body[data-walk], #operator').count(),0);
+     assert.equal(await page.evaluate(()=>localStorage.getItem('tt.office.relay.1')),null);
      await page.getByLabel('Verification code').fill('123456');
      await page.getByText(/VERIFY/).tap();
      await office.locator('#paths').waitFor();
      assert.equal(await office.locator('body').getAttribute('data-retained'),'yes');
-     await office.locator('[data-route=desk]').tap();
-     await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
+     if(scenario==='phoneMystery'){
+       await office.locator('[data-route=story]').tap();
+       await office.locator('body[data-walk]').waitFor({state:'attached'});
+       await office.locator('#shift-transition').waitFor({state:'detached'});
+     }else{
+       await office.locator('[data-route=desk]').tap();
+       await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
+     }
      assert.deepEqual(errors,[]);
      console.log('PASS',scenario);
      continue;
