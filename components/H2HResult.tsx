@@ -1,5 +1,7 @@
 'use client';
 
+import { Runback } from './Duel';
+
 import { rankInk } from './rankInk';
 
 import { useState, useEffect, useRef } from 'react';
@@ -357,6 +359,15 @@ export function H2HResult({
     );
   }
 
+  const missed = myAnswers.find(a => !a.correct);
+  const retry = missed && reviewCards.find(c => c.index === missed.cardIndex);
+  const shared = myAnswers.flatMap(a => {
+    const other = theirAnswers.find(b => b.cardIndex === a.cardIndex);
+    if (!a.correct || !other?.correct || a.timeFromRenderMs == null || other.timeFromRenderMs == null) return [];
+    return [{ index: a.cardIndex, delta: a.timeFromRenderMs - other.timeFromRenderMs }];
+  }).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const swing = shared[0];
+
   return (
     <div className="flex flex-col items-center gap-5 p-6 font-mono max-w-md mx-auto anim-fade-in-up">
       {/* Header */}
@@ -507,6 +518,13 @@ export function H2HResult({
         );
       })()}
 
+      {retry && <Runback key={retry.index} card={retry} />}
+      {!isBot && swing && Math.abs(swing.delta) >= 10 && (
+        <p className="w-full text-xs text-[var(--c-secondary)]">
+          Largest gap on shared correct answers · Card {swing.index + 1}<br />
+          You were {(Math.abs(swing.delta) / 1000).toFixed(2)}s {swing.delta > 0 ? 'slower' : 'faster'}.
+        </p>
+      )}
       {!isBot && (myAnswers.length > 0 || theirAnswers.length > 0) && (
         <details className="w-full term-border p-3 text-xs font-mono">
           <summary className="cursor-pointer tracking-widest text-[var(--c-secondary)]">MATCH REPLAY</summary>
@@ -579,6 +597,7 @@ export function H2HResult({
                         </div>
                       )}
                     </div>
+                    <p className="text-xs whitespace-pre-wrap break-words max-h-40 overflow-auto">{card.body}</p>
                     {card.explanation && (
                       <div className="border-t border-[color-mix(in_srgb,var(--c-primary)_10%,transparent)] px-3 py-2">
                         <p className="text-[var(--c-muted)] text-xs font-mono leading-relaxed">{card.explanation}</p>

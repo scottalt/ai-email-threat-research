@@ -1,5 +1,7 @@
 'use client';
 
+import { Signal } from './Duel';
+
 import { rankInk } from './rankInk';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -264,6 +266,7 @@ export function H2HQueue({ profile, onMatchFound, onCancel }: Props) {
 
         {/* Body */}
         <div className="px-4 py-5 space-y-5">
+          <Signal />
           {/* Status */}
           <div className="text-center">
             <p className="text-[var(--c-primary)] text-sm tracking-widest animate-pulse">
