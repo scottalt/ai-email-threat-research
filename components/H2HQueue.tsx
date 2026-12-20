@@ -1,5 +1,9 @@
 'use client';
 
+import { Signal } from './Duel';
+
+import { rankInk } from './rankInk';
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getRankFromPoints } from '@/lib/h2h';
 import { H2HRankGuide } from './H2HRankGuide';
@@ -262,6 +266,7 @@ export function H2HQueue({ profile, onMatchFound, onCancel }: Props) {
 
         {/* Body */}
         <div className="px-4 py-5 space-y-5">
+          <Signal />
           {/* Status */}
           <div className="text-center">
             <p className="text-[var(--c-primary)] text-sm tracking-widest animate-pulse">
@@ -279,7 +284,7 @@ export function H2HQueue({ profile, onMatchFound, onCancel }: Props) {
               <div className="flex-1 min-w-0">
                 <p className="text-[var(--c-muted)] text-xs tracking-widest mb-1">YOU</p>
                 <p className="text-[var(--c-primary)] text-sm font-bold truncate">{displayName}</p>
-                <p className="text-sm mt-1 font-bold" style={{ color: rankColor }}>
+                <p className="text-sm mt-1 font-bold" style={{ color: rankInk(rankColor) }}>
                   {rankLabel}
                 </p>
                 <p className="text-[var(--c-muted)] text-xs">{rankPoints} pts</p>

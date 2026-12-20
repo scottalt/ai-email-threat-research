@@ -1,5 +1,7 @@
 'use client';
 
+import { rankInk } from './rankInk';
+
 import { useState, memo } from 'react';
 
 import { H2H_RANKS } from '@/lib/h2h';
@@ -40,8 +42,8 @@ export const H2HRankGuide = memo(function H2HRankGuide({ currentPoints }: { curr
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-lg" style={{ color: tier.color }}>{tier.icon}</span>
-                  <span className="text-sm font-bold" style={{ color: tier.color }}>{tier.label}</span>
+                  <span className="text-lg" style={{ color: rankInk(tier.color) }}>{tier.icon}</span>
+                  <span className="text-sm font-bold" style={{ color: rankInk(tier.color) }}>{tier.label}</span>
                   {isCurrent && <span className="text-[var(--c-primary)] text-xs font-bold">{'\u25C0'} YOU</span>}
                 </div>
                 <div className="text-right text-sm">

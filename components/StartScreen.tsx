@@ -1,6 +1,11 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { RadioLine } from './RadioLine';
+
+import { OfficeAccess } from './OfficeAccess';
+import { officeRequested, roomRequested } from '@/lib/room-preview';
+import { CrtDisplay } from './RoomPilot';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import type { GameMode, PlayerBackground } from '@/lib/types';
 import { getRankFromLevel } from '@/lib/rank';
 import Link from 'next/link';
@@ -57,8 +62,14 @@ const BOOT_LINES: { text: string; bright: boolean }[] = [
 ];
 
 export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic }: Props) {
+  const crt = useContext(CrtDisplay);
+  const [offerOffice] = useState(() => {
+    if (process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1' || roomRequested()) return false;
+    try { return sessionStorage.getItem('tt.office.visited') === '1'; } catch { return false; }
+  });
   // bootSeen is per-tab, not per-player — use raw sessionStorage (no player scoping needed)
-  const bootSeen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bootSeen') === '1';
+  const bootSeen = officeRequested() ||
+    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bootSeen') === '1');
   const [visibleCount, setVisibleCount] = useState(bootSeen ? BOOT_LINES.length : 0);
   // Handler greeting — different dialogue depending on player state
   const [showButton, setShowButton] = useState(bootSeen);
@@ -158,6 +169,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
   /** Intercept game start — show cooldown modal if at cap for non-research modes */
   function tryStart(mode: GameMode) {
     if (atCap && mode !== 'research') {
+      if (roomRequested()) window.dispatchEvent(new Event('room-reader'));
       setCooldownModalMode(mode);
       return;
     }
@@ -474,6 +486,62 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
   const canAccessDeadlock = researchCapped;
   const [questExpanded, setQuestExpanded] = useState(false);
 
+  const setup = signedIn && profile && !profile.displayName && (
+    <div ref={inlineAuthRef} className="anim-slide-down term-border bg-[var(--c-bg)]">
+      <div className="px-3 py-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[var(--c-secondary)] text-sm tracking-widest">SET_CALLSIGN</span>
+          <button onClick={async () => { await signOut(); setShowInlineAuth(false); }} aria-label="Cancel setup" className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)] p-1">✕</button>
+        </div>
+        <div className="text-[var(--c-secondary)] text-sm font-mono">Choose a callsign. Shown on the XP leaderboard. 1–20 characters.</div>
+        <form onSubmit={handleSetCallsign} className="space-y-2">
+          <input
+            ref={callsignInputRef}
+            type="text"
+            value={callsign}
+            onChange={(e) => { setCallsign(e.target.value); setCallsignError(''); }}
+            placeholder="ENTER CALLSIGN"
+            maxLength={20}
+            autoFocus
+            className="w-full bg-transparent border border-[color-mix(in_srgb,var(--c-primary)_30%,transparent)] text-[var(--c-primary)] font-mono text-sm px-2 py-1.5 placeholder:text-[var(--c-dark)] focus:outline-none focus:border-[color-mix(in_srgb,var(--c-primary)_70%,transparent)]"
+          />
+          <div ref={backgroundRef} className="space-y-1.5 pt-1">
+            <div className="text-[var(--c-secondary)] text-sm font-mono tracking-wider">BACKGROUND <span className="text-[var(--c-accent)]">*REQUIRED</span></div>
+            <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed opacity-70">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {BACKGROUND_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setBackground(background === opt.value ? null : opt.value)}
+                  className={`py-1.5 font-mono text-sm tracking-wider transition-all border ${
+                    background === opt.value
+                      ? 'text-[var(--c-primary)] border-[color-mix(in_srgb,var(--c-primary)_80%,transparent)] bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]'
+                      : 'text-[var(--c-secondary)] border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] hover:text-[var(--c-primary)] hover:border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {callsignError && <div className="text-[#ff3333] text-sm font-mono">{callsignError}</div>}
+          <button
+            type="submit"
+            disabled={callsignLoading}
+            className="w-full py-2.5 term-border text-[var(--c-primary)] font-mono font-bold text-sm tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          >
+            {callsignLoading ? '...' : '[ SET ]'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
+  if (officeRequested() && !profile?.displayName) {
+    return <OfficeAccess setup={setup} onSignIn={signInWithEmail} onVerifyCode={verifyOtp} />;
+  }
+
   return (
     <div className={`w-full px-4 pb-safe flex flex-col gap-6 ${showButton ? 'max-w-xl' : 'max-w-md'}`}>
       {/* Terminal boot animation — fades out after loading */}
@@ -539,16 +607,21 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
       )}
 
       {showButton && (
-        <div className="anim-fade-in-up space-y-4">
+        <div data-room-menu="" className="anim-fade-in-up space-y-4">
+          {offerOffice && signedIn && profile?.displayName &&
+            <a className="block text-center py-3 term-border text-[var(--c-primary)] font-mono" href="/play?room=1&office=1">Back to office</a>}
+          {!showHandlerGreeting && !sigintShowing && (
+            <RadioLine text="SIGINT online. Oh, good. A human." />
+          )}
           {/* Player Profile Card — only shown for signed-in users with a display name */}
           {!playerLoading && signedIn && profile?.displayName && (
-            <div className="anim-fade-in-up">
+            <div data-room-profile="" className="anim-fade-in-up">
               <div className="term-border bg-[var(--c-bg)]">
                 {/* Player header — two rows for clean layout */}
               <div className="border-b border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] px-4 py-2">
                 <div className="flex items-center justify-between mb-1">
                   <Link href="/profile" className="text-[var(--c-primary)] text-base font-mono font-bold tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_6%,transparent)] transition-colors truncate max-w-[60%]">
-                    <RainbowName name={profile.displayName} />
+                    {crt && <span aria-hidden="true" className="mr-2 text-xs text-[var(--c-accent)]">OPERATOR</span>}<RainbowName name={profile.displayName} />
                   </Link>
                   <div className="flex items-center gap-2 shrink-0">
                     {profile.featuredBadge && (() => {
@@ -632,57 +705,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
           )}
 
           {/* Callsign setup flow */}
-          {signedIn && profile && !profile.displayName && (
-            <div ref={inlineAuthRef} className="anim-slide-down term-border bg-[var(--c-bg)]">
-              <div className="px-3 py-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--c-secondary)] text-sm tracking-widest">SET_CALLSIGN</span>
-                  <button onClick={async () => { await signOut(); setShowInlineAuth(false); }} aria-label="Cancel setup" className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)] p-1">✕</button>
-                </div>
-                <div className="text-[var(--c-secondary)] text-sm font-mono">Choose a callsign. Shown on the XP leaderboard. 1–20 characters.</div>
-                <form onSubmit={handleSetCallsign} className="space-y-2">
-                  <input
-                    ref={callsignInputRef}
-                    type="text"
-                    value={callsign}
-                    onChange={(e) => { setCallsign(e.target.value); setCallsignError(''); }}
-                    placeholder="ENTER CALLSIGN"
-                    maxLength={20}
-                    autoFocus
-                    className="w-full bg-transparent border border-[color-mix(in_srgb,var(--c-primary)_30%,transparent)] text-[var(--c-primary)] font-mono text-sm px-2 py-1.5 placeholder:text-[var(--c-dark)] focus:outline-none focus:border-[color-mix(in_srgb,var(--c-primary)_70%,transparent)]"
-                  />
-                  <div ref={backgroundRef} className="space-y-1.5 pt-1">
-                    <div className="text-[var(--c-secondary)] text-sm font-mono tracking-wider">BACKGROUND <span className="text-[var(--c-accent)]">*REQUIRED</span></div>
-                    <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed opacity-70">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {BACKGROUND_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setBackground(background === opt.value ? null : opt.value)}
-                          className={`py-1.5 font-mono text-sm tracking-wider transition-all border ${
-                            background === opt.value
-                              ? 'text-[var(--c-primary)] border-[color-mix(in_srgb,var(--c-primary)_80%,transparent)] bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]'
-                              : 'text-[var(--c-secondary)] border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] hover:text-[var(--c-primary)] hover:border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {callsignError && <div className="text-[#ff3333] text-sm font-mono">{callsignError}</div>}
-                  <button
-                    type="submit"
-                    disabled={callsignLoading}
-                    className="w-full py-2.5 term-border text-[var(--c-primary)] font-mono font-bold text-sm tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >
-                    {callsignLoading ? '...' : '[ SET ]'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
+          {setup}
 
           {/* ── Stage-based content (only for signed-in players with callsign) ── */}
           {signedIn && profile?.displayName && (() => {
@@ -697,21 +720,21 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
             // ── PvP button (shared across stages 2-4) ──
             const pvpButton = (
               <button
-                onClick={() => handleStart('h2h')}
+                data-mode="duel" onClick={() => handleStart('h2h')}
                 className="w-full flex-1 py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-2 border-[rgba(255,0,128,0.5)] text-[#ff0080] hover:bg-[rgba(255,0,128,0.04)] btn-glow"
               >
-                [ PvP MODE ]
-                <div className="text-[var(--c-secondary)] text-xs mt-1 font-normal tracking-wide">RANKED COMPETITIVE</div>
+                {crt ? 'PvP' : '[ PvP MODE ]'}
+                <div className="text-[var(--c-secondary)] text-xs mt-1 font-normal tracking-wide">{crt ? 'Ranked' : 'RANKED COMPETITIVE'}</div>
               </button>
             );
 
             // ── Daily button (shared across stages 3-4) ──
             const dailyButton = (
               <button
-                onClick={() => tryStart('daily')}
+                data-mode="daily" onClick={() => tryStart('daily')}
                 className="w-full flex-1 py-4 term-border-bright text-[var(--c-primary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--c-primary)_15%,transparent)] transition-all btn-glow"
               >
-                [ DAILY ]
+                {crt ? 'Daily' : '[ DAILY ]'}
                 <div className="text-[var(--c-secondary)] text-xs mt-1 font-normal tracking-wide">{dateLabel}</div>
               </button>
             );
@@ -719,10 +742,10 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
             // ── Freeplay button (stage 4 only) ──
             const freeplayButton = (
               <button
-                onClick={() => tryStart('freeplay')}
+                data-mode="free" onClick={() => tryStart('freeplay')}
                 className="w-full flex-1 py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[var(--c-secondary)] hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)] btn-glow"
               >
-                [ FREEPLAY ]
+                {crt ? <span>Freeplay<small>Train at your own pace</small></span> : '[ FREEPLAY ]'}
               </button>
             );
 
@@ -751,7 +774,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
               const showLeaderboard = xpLeaderboard.length > 0 || (canSeeDailyLb && dailyLeaderboard.length > 0) || canSeeH2HLb;
               if (!showLeaderboard) return null;
               return (
-                <div className="term-border bg-[var(--c-bg)]">
+                <div data-room-ranks="" className="term-border bg-[var(--c-bg)]">
                   <div className="border-b border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] px-3 py-1.5 flex items-center gap-3">
                     <button
                       onClick={() => setActiveTab('xp')}
@@ -940,7 +963,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   )}
                   {/* Big research button — separate from quest */}
                   <button
-                    onClick={() => handleStart('research')}
+                    data-mode="study" onClick={() => handleStart('research')}
                     className="w-full py-5 term-border font-mono font-bold tracking-widest text-lg active:scale-95 transition-all border-2 border-[color-mix(in_srgb,var(--c-accent)_60%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow"
                   >
                     [ RESEARCH MODE ]
@@ -989,7 +1012,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                       )}
                       <div className="px-4 pb-3">
                         <button
-                          onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
+                          data-mode="study" onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
                           className="w-full py-4 term-border font-mono font-bold tracking-widest text-base active:scale-95 transition-all border-2 border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow anim-pulse-glow"
                         >
                           [ RESEARCH MODE ]
@@ -1042,7 +1065,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                       )}
                       <div className="px-4 pb-3">
                         <button
-                          onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
+                          data-mode="study" onClick={(e) => { e.stopPropagation(); handleStart('research'); }}
                           className="w-full py-3 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all border-[color-mix(in_srgb,var(--c-accent)_50%,transparent)] text-[var(--c-accent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_8%,transparent)] btn-glow"
                         >
                           [ RESEARCH MODE ]
@@ -1056,12 +1079,12 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
                   </div>
                   {canAccessDeadlock && (
                     <button
-                      onClick={() => handleStart('roguelike')}
+                      data-mode="survival" onClick={() => handleStart('roguelike')}
                       className="w-full py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[#ff3333] hover:bg-[rgba(255,51,51,0.05)]"
                       style={{ borderColor: 'rgba(255, 51, 51, 0.35)' }}
                     >
-                      [ DEADLOCK ]
-                      <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">Roguelike Survival</div>
+                      {crt ? 'Deadlock' : '[ DEADLOCK ]'}
+                      <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">{crt ? 'Survival' : 'Roguelike Survival'}</div>
                     </button>
                   )}
                   {leaderboard}
@@ -1072,27 +1095,33 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
 
             /* ── STAGE 4: Fully unlocked (30+ answers) ── */
             return (
-              <div className="space-y-4">
+              <div data-room-modes="" className="space-y-4">
                 <p className="text-[var(--c-accent)] text-sm text-center font-mono">
                   RESEARCH COMPLETE — 30/30. Thank you for contributing.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-3">
+                {crt && freeplayButton}
+                <div data-mode-row="" className="flex flex-col sm:flex-row gap-3">
                   {pvpButton}
                   {dailyButton}
                 </div>
                 {canAccessDeadlock && (
                   <button
-                    onClick={() => handleStart('roguelike')}
+                    data-mode="survival" onClick={() => handleStart('roguelike')}
                     className="w-full py-4 term-border font-mono font-bold tracking-widest text-sm active:scale-95 transition-all text-[#ff3333] hover:bg-[rgba(255,51,51,0.05)]"
                     style={{ borderColor: 'rgba(255, 51, 51, 0.35)' }}
                   >
-                    [ DEADLOCK ]
-                    <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">Roguelike Survival</div>
+                    {crt ? 'Deadlock' : '[ DEADLOCK ]'}
+                    <div className="text-[var(--c-muted)] text-xs mt-1 font-normal tracking-wide">{crt ? 'Survival' : 'Roguelike Survival'}</div>
                   </button>
                 )}
-                {freeplayButton}
-                {leaderboard}
-                {versionLink}
+                {!crt && freeplayButton}
+                {crt ? (
+                  <details data-rank-drawer="">
+                    <summary>Leaderboards</summary>
+                    {leaderboard}
+                    {versionLink}
+                  </details>
+                ) : <>{leaderboard}{versionLink}</>}
               </div>
             );
           })()}

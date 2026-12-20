@@ -1,17 +1,19 @@
 'use client';
 
+import { Tower } from './Deadlock';
 import { GIMMICK_DEFS } from '@/lib/roguelike';
 import type { GimmickId } from '@/lib/roguelike';
 
 interface FloorIntroProps {
   floor: number;
+  breach: boolean;
   gimmick: GimmickId | null;
   secondaryGimmick?: GimmickId | null;
   resumeOperationName?: string | null;
   onSkip: () => void;
 }
 
-export function RoguelikeFloorIntro({ floor, gimmick, secondaryGimmick, resumeOperationName, onSkip }: FloorIntroProps) {
+export function RoguelikeFloorIntro({ floor, breach, gimmick, secondaryGimmick, resumeOperationName, onSkip }: FloorIntroProps) {
   const introGimmickDef = gimmick ? GIMMICK_DEFS[gimmick] : null;
   const isBossFloor = introGimmickDef?.tier === 3;
   const introGimmickColor = introGimmickDef
@@ -27,6 +29,8 @@ export function RoguelikeFloorIntro({ floor, gimmick, secondaryGimmick, resumeOp
       className="flex flex-col items-center justify-center gap-4 p-8 font-mono min-h-[300px] cursor-pointer select-none"
     >
       <div className="anim-floor-intro text-center space-y-3">
+        <Tower floor={floor} breach={breach} />
+        <p className="text-xs tracking-widest text-[var(--c-secondary)]">{breach ? 'BREACH' : 'PATROL'} · 4 MESSAGES + 1 BOSS</p>
         {isBossFloor && (
           <p className="text-sm font-bold tracking-widest animate-pulse" style={{ color: '#ff3333' }}>
             ⚠ BOSS FLOOR ⚠

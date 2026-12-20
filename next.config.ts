@@ -2,13 +2,18 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === 'production';
 
+const roomPreview = process.env.VERCEL_ENV
+      ? (process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0')
+      : process.env.NEXT_PUBLIC_ROOM_PREVIEW ?? '0';
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_ROOM_PREVIEW: roomPreview },
   async headers() {
-    return [
-      {
-        source: '/(.*)',
+    const paths = roomPreview === '1' ? ['/(.*)', '/office/index.html'] : ['/(.*)'];
+    return paths.map(source => ({
+        source,
         headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Frame-Options', value: source === '/office/index.html' ? 'SAMEORIGIN' : 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
@@ -19,17 +24,16 @@ const nextConfig: NextConfig = {
               // unsafe-eval only in dev (Next.js hot reload requires it)
               `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data:",
+              source === '/office/index.html' ? "img-src 'self' data: blob:" : "img-src 'self' data:",
               "font-src 'self'",
               "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.upstash.io",
               "worker-src 'self'",
               "manifest-src 'self'",
-              "frame-ancestors 'none'",
+              source === '/office/index.html' ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
             ].join('; '),
           },
         ],
-      },
-    ];
+    }));
   },
 };
 

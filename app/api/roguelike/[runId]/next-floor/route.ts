@@ -5,10 +5,11 @@ import { getSupabaseAdminClient } from '@/lib/supabase';
 import { redis } from '@/lib/redis';
 import {
   type RoguelikeRunState,
+  SWEEP_COST,
   ROGUELIKE_CARDS_PER_FLOOR,
   ROGUELIKE_SESSION_TTL,
 } from '@/lib/roguelike';
-import { selectFloorCards } from '@/lib/roguelike-cards';
+import { buildHand, evidenceFor } from '@/lib/roguelike-incidents';
 import { hasSynergy } from '@/lib/roguelike-perks';
 import type { Card } from '@/lib/types';
 
@@ -26,7 +27,7 @@ async function loadState(runId: string): Promise<RoguelikeRunState | null> {
 
 // POST /api/roguelike/[runId]/next-floor — Advance to the next floor
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ runId: string }> },
 ) {
   const { runId } = await params;
@@ -81,6 +82,10 @@ export async function POST(
     }
 
     // ── Fetch card pool from DB ──
+    const cleanSweep = req.nextUrl.searchParams.get('contract') === 'sweep';
+    if (cleanSweep && state.intel < SWEEP_COST) {
+      return NextResponse.json({ error: 'Insufficient Intel for Clean Sweep.' }, { status: 400 });
+    }
     const admin = getSupabaseAdminClient();
     let { data: dbRows } = await admin
       .from('cards_generated')
@@ -121,16 +126,10 @@ export async function POST(
     const seenCardIds = state.cardHistory.map((entry) =>
       typeof entry === 'string' ? entry : entry.cardId,
     );
-    const nextFloorAssignments = selectFloorCards(
-      cards,
-      nextFloor,
-      seenCardIds,
-      ROGUELIKE_CARDS_PER_FLOOR,
-    );
-    const nextFloorCardIds = nextFloorAssignments.map((a) => a.cardId);
-    const nextFloorCards = nextFloorCardIds
-      .map((id) => cards.find((c) => c.id === id))
-      .filter((c): c is Card => c !== undefined);
+    const breachRoute = req.nextUrl.searchParams.get('route') === 'breach';
+    const { cards: nextFloorCards, assignments: nextFloorAssignments } =
+      buildHand(cards, nextFloor, seenCardIds, breachRoute);
+    const nextFloorCardIds = nextFloorCards.map(c => c.id);
 
     const nextGimmick = state.floorGimmicks[nextFloor] ?? null;
     const nextSecondaryGimmick = state.floorSecondaryGimmicks?.[nextFloor] ?? null;
@@ -139,6 +138,9 @@ export async function POST(
     let updatedState: RoguelikeRunState = {
       ...state,
       currentFloor: nextFloor,
+      cleanSweep,
+      breachRoute,
+      intel: state.intel - (cleanSweep ? SWEEP_COST : 0),
       currentFloorCardIds: nextFloorCardIds,
       currentCardIndex: 0,
       currentGimmick: nextGimmick,
@@ -164,10 +166,12 @@ export async function POST(
       from: c.from,
       subject: c.subject,
       body: c.body,
+      evidence: evidenceFor(c),
     }));
 
     return NextResponse.json({
       runComplete: false,
+      breachRoute,
       currentFloor: nextFloor,
       gimmick: nextGimmick,
       secondaryGimmick: nextSecondaryGimmick,

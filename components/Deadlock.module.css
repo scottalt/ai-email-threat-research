@@ -1,0 +1,35 @@
+.tower { width: min(100%, 330px); color: var(--c-primary); margin: auto; filter: drop-shadow(0 0 5px #42ffc044); }
+.case, .routes { --signal: var(--c-primary); --grid: color-mix(in srgb,var(--signal) 9%,transparent); }
+.case[data-risk=true], .routes label:last-child { --signal: #ff9966; }
+.case { background:var(--c-bg); border:1px solid color-mix(in srgb,var(--signal) 55%,transparent); font-size:13px; line-height:1.45; color:var(--c-secondary); }
+.case header,.routes label {
+  background-image:linear-gradient(90deg,var(--grid) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(115deg,var(--grid),transparent);
+  background-size:14px 14px,14px 14px,100% 100%;
+}
+.case header { display:flex; align-items:center; padding:10px; gap:10px; color:var(--signal); }
+.case svg { width:48px; flex:none; filter:drop-shadow(0 0 4px currentColor); }
+.case header div:last-child { margin-left:auto; font-size:11px; text-align:right; flex:none; }
+.case h2 { font-size:clamp(16px, 3vw, 22px); font-weight:900; line-height:1.1; }
+.case b,.case legend { font-size:10px; letter-spacing:.1em; font-weight:bold; }
+.records { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 235px),1fr)); }
+.records>div { padding:10px 13px; border-block:1px solid var(--grid); }
+.records>div:first-child { background:var(--grid); }
+.records b { color:var(--signal); }
+.records p { margin-top:5px; }
+.case fieldset { padding:0 12px 10px; margin-top:10px; }
+.case legend { color:#ffcc74; }
+.case fieldset div { display:flex; gap:5px; margin-top:7px; }
+.case button { flex:1; border:1px solid currentColor; padding:7px 2px; min-height:40px; font-size:12px; }
+.case button[aria-pressed=true] { color:var(--c-bg); background:var(--signal); font-weight:bold; }
+.case .hint { padding:8px 12px; border-top:1px dashed var(--grid); font-size:11px; }
+.routes { width:100%; }
+.routes label { border:1px solid var(--c-dark); color:var(--c-secondary); }
+.routes label:has(:checked) { box-shadow:inset 0 3px var(--signal); border-color:var(--signal); }
+.routes strong { color:var(--signal); }
+.routes input { accent-color:var(--signal); }
+@media (prefers-reduced-motion:no-preference) {
+  .pointer { animation:float 1s ease-in-out infinite alternate; }
+  .scan { animation:sweep 2.6s ease-in-out infinite alternate; }
+}
+@keyframes float { to { transform:translateY(4px) } }
+@keyframes sweep { from {transform: translateY(-16px)} to {transform: translateY(16px)} }

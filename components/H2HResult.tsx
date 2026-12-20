@@ -1,5 +1,9 @@
 'use client';
 
+import { Runback } from './Duel';
+
+import { rankInk } from './rankInk';
+
 import { useState, useEffect, useRef } from 'react';
 import { getRankFromPoints, getRandomBotName, H2H_CARDS_PER_MATCH } from '@/lib/h2h';
 import { XP_PER_CORRECT } from '@/lib/xp';
@@ -11,6 +15,22 @@ import { useSoundEnabled } from '@/lib/useSoundEnabled';
 import { usePlayer } from '@/lib/usePlayer';
 import { useSigint } from '@/lib/SigintContext';
 import { getRandomToxicLoss } from '@/lib/toxic-sigint';
+
+interface MatchAnswer {
+  playerId: string;
+  cardIndex: number;
+  correct: boolean;
+  userAnswer: 'phishing' | 'legit';
+  timeFromRenderMs: number | null;
+}
+
+function Decision({ answer }: { answer?: MatchAnswer }) {
+  if (!answer) return <span aria-label="No answer">—</span>;
+  return <span className={answer.correct ? 'text-[var(--c-primary)]' : 'text-[#ff5959]'}>
+    {answer.correct ? '✓' : '✗'} {answer.userAnswer === 'phishing' ? 'Phish' : 'Legit'}
+    {typeof answer.timeFromRenderMs === 'number' && <small className="block tabular-nums">{(answer.timeFromRenderMs / 1000).toFixed(2)}s</small>}
+  </span>;
+}
 
 interface Props {
   matchId: string;
@@ -37,7 +57,7 @@ interface MatchData {
   oppCards: number;
   myTimeMs: number;
   oppTimeMs: number;
-  myEliminated: boolean;
+  missedCard: number | null;
   oppEliminated: boolean;
   oppPointsDelta: number | null;
   myPointsDeltaFromServer: number | null;
@@ -80,8 +100,8 @@ export function H2HResult({
   const { profile, refreshProfile } = usePlayer();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [reviewCards, setReviewCards] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [myAnswers, setMyAnswers] = useState<any[]>([]);
+  const [myAnswers, setMyAnswers] = useState<MatchAnswer[]>([]);
+  const [theirAnswers, setTheirAnswers] = useState<MatchAnswer[]>([]);
 
   const { soundEnabled } = useSoundEnabled();
   const { triggerSigint, triggerCustom } = useSigint();
@@ -117,7 +137,7 @@ export function H2HResult({
         else if (stats.rankPoints >= 250) triggerSigint('rank_up_gold');
         else if (stats.rankPoints >= 100) triggerSigint('rank_up_silver');
       } else if (isLoss) {
-        if (reason === 'eliminated') triggerSigint('first_elimination');
+        if (matchData.missedCard !== null) triggerSigint('first_elimination');
         triggerSigint('first_pvp_loss');
         if (stats.winStreak === 0 && stats.losses >= 3) triggerSigint('loss_streak_3');
       }
@@ -128,7 +148,7 @@ export function H2HResult({
       const toxic = getRandomToxicLoss(
         profile.displayName ?? 'operative',
         matchData.oppName ?? (isBot ? 'a f@%king BOT' : 'unknown'),
-        reason === 'eliminated' ? matchData.myCards : undefined,
+        matchData.missedCard ?? undefined,
       );
       triggerCustom(toxic.lines, toxic.button, undefined, null);
     }
@@ -175,6 +195,11 @@ export function H2HResult({
           const myTimeMs = isP1 ? m.player1TimeMs : m.player2TimeMs;
           const oppTimeMs = isP1 ? m.player2TimeMs : m.player1TimeMs;
           const oppId = isP1 ? m.player2Id : m.player1Id;
+          // A slower opponent can still have a perfect record when the race ends.
+          const answers: MatchAnswer[] = data.answers ?? [];
+          const missed = answers.find(a => a.playerId === playerId && a.correct === false);
+          const opponentMissed = answers.some(a => a.playerId === oppId && a.correct === false);
+          const won = (m.winnerId ?? winnerId) === playerId;
           const oppPointsDelta = isP1 ? m.player2PointsDelta : m.player1PointsDelta;
           const serverMyDelta = isP1 ? m.player1PointsDelta : m.player2PointsDelta;
 
@@ -200,8 +225,8 @@ export function H2HResult({
             oppCards,
             myTimeMs,
             oppTimeMs,
-            myEliminated: !isWin && reason === 'eliminated',
-            oppEliminated: isWin && oppCards < H2H_CARDS_PER_MATCH,
+            missedCard: won ? null : missed?.cardIndex ?? (reason === 'eliminated' ? myCards : null),
+            oppEliminated: won && (opponentMissed || (isBot && reason === 'eliminated')),
             oppPointsDelta: oppPointsDelta ?? null,
             myPointsDeltaFromServer: serverMyDelta ?? null,
             serverWinnerId: m.winnerId ?? null,
@@ -215,11 +240,8 @@ export function H2HResult({
 
           // Store review cards and player's answers
           if (data.reviewCards) setReviewCards(data.reviewCards);
-          const playerAnswers = (data.answers ?? []).filter(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (a: any) => a.playerId === playerId
-          );
-          setMyAnswers(playerAnswers);
+          setMyAnswers(answers.filter(a => a.playerId === playerId));
+          setTheirAnswers(answers.filter(a => a.playerId === oppId));
         }
 
         if (statsRes.ok) {
@@ -248,7 +270,7 @@ export function H2HResult({
     load();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, playerId, isWin, reason, loading]);
+  }, [matchId, playerId, winnerId, isBot, reason, loading]);
 
   // Derive old rank from current points minus delta (prefer server-computed delta)
   const effectiveDelta = matchData?.myPointsDeltaFromServer ?? myPointsDelta;
@@ -294,10 +316,12 @@ export function H2HResult({
   if (matchData) {
     if (isWin) {
       subtitle = `${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct in ${formatTime(matchData.myTimeMs)}`;
-    } else if (reason === 'eliminated') {
-      subtitle = `Wrong answer on card ${matchData.myCards + 1}/${H2H_CARDS_PER_MATCH}`;
+    } else if (matchData.missedCard !== null) {
+      subtitle = `Wrong answer on card ${matchData.missedCard + 1}/${H2H_CARDS_PER_MATCH}`;
     } else if (reason === 'forfeit') {
       subtitle = 'Match forfeited';
+    } else if (isLoss && matchData.oppCards === H2H_CARDS_PER_MATCH) {
+      subtitle = `${matchData.oppName} finished first. You got ${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct.`;
     } else {
       subtitle = `${matchData.myCards}/${H2H_CARDS_PER_MATCH} correct in ${formatTime(matchData.myTimeMs)}`;
     }
@@ -335,6 +359,15 @@ export function H2HResult({
     );
   }
 
+  const missed = myAnswers.find(a => !a.correct);
+  const retry = missed && reviewCards.find(c => c.index === missed.cardIndex);
+  const shared = myAnswers.flatMap(a => {
+    const other = theirAnswers.find(b => b.cardIndex === a.cardIndex);
+    if (!a.correct || !other?.correct || a.timeFromRenderMs == null || other.timeFromRenderMs == null) return [];
+    return [{ index: a.cardIndex, delta: a.timeFromRenderMs - other.timeFromRenderMs }];
+  }).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const swing = shared[0];
+
   return (
     <div className="flex flex-col items-center gap-5 p-6 font-mono max-w-md mx-auto anim-fade-in-up">
       {/* Header */}
@@ -362,8 +395,8 @@ export function H2HResult({
                 {matchData.myBadgeName && <div className="text-[var(--c-accent)] text-[10px] tracking-widest">{matchData.myBadgeName}</div>}
               </div>
             </div>
-            <span className={`text-xs font-mono shrink-0 ${matchData.myEliminated ? 'text-[#ff3333]' : 'text-[var(--c-primary)]'}`}>
-              {matchData.myEliminated
+            <span className={`text-xs font-mono shrink-0 ${matchData.missedCard !== null ? 'text-[#ff3333]' : 'text-[var(--c-primary)]'}`}>
+              {matchData.missedCard !== null
                 ? `${matchData.myCards}/${H2H_CARDS_PER_MATCH} eliminated`
                 : `${matchData.myCards}/${H2H_CARDS_PER_MATCH} · ${formatTime(matchData.myTimeMs)}`
               }
@@ -393,11 +426,11 @@ export function H2HResult({
         <div className="w-full term-border p-4 anim-fade-in-up" style={{ animationDelay: '300ms', animationFillMode: 'both' }}>
           {/* Rank tier transition */}
           <div className="text-center text-sm font-mono">
-            <span style={{ color: oldRank.color }}>{oldRank.label.toUpperCase()}</span>
+            <span style={{ color: rankInk(oldRank.color) }}>{oldRank.label.toUpperCase()}</span>
             {rankedUp && (
               <>
                 <span className="text-[var(--c-muted)] mx-2">→</span>
-                <span className="font-bold" style={{ color: newRank.color }}>{newRank.label.toUpperCase()}</span>
+                <span className="font-bold" style={{ color: rankInk(newRank.color) }}>{newRank.label.toUpperCase()}</span>
               </>
             )}
           </div>
@@ -446,7 +479,7 @@ export function H2HResult({
           {rankedUp && (
             <p
               className="mt-3 text-center text-base font-bold font-mono anim-level-up"
-              style={{ color: newRank.color, textShadow: `0 0 12px ${newRank.color}, 0 0 30px ${newRank.color}40` }}
+              style={{ color: rankInk(newRank.color), textShadow: `0 0 12px ${newRank.color}, 0 0 30px ${newRank.color}40` }}
             >
               RANK UP! {newRank.label.toUpperCase()}
             </p>
@@ -485,6 +518,31 @@ export function H2HResult({
         );
       })()}
 
+      {retry && <Runback key={retry.index} card={retry} />}
+      {!isBot && swing && Math.abs(swing.delta) >= 10 && (
+        <p className="w-full text-xs text-[var(--c-secondary)]">
+          Largest gap on shared correct answers · Card {swing.index + 1}<br />
+          You were {(Math.abs(swing.delta) / 1000).toFixed(2)}s {swing.delta > 0 ? 'slower' : 'faster'}.
+        </p>
+      )}
+      {!isBot && (myAnswers.length > 0 || theirAnswers.length > 0) && (
+        <details className="w-full term-border p-3 text-xs font-mono">
+          <summary className="cursor-pointer tracking-widest text-[var(--c-secondary)]">MATCH REPLAY</summary>
+          <table className="w-full table-fixed text-center mt-3">
+            <thead><tr><th className="w-12">Card</th><th>You</th><th className="truncate">{matchData?.oppName || 'Rival'}</th></tr></thead>
+            <tbody>{Array.from({ length: H2H_CARDS_PER_MATCH }, (_, i) => {
+              const mine = myAnswers.find(a => a.cardIndex === i);
+              const theirs = theirAnswers.find(a => a.cardIndex === i);
+              if (!mine && !theirs) return null;
+              return <tr key={i} className="border-t border-current/20">
+                <th scope="row" className="py-2">{i + 1}</th>
+                <td><Decision answer={mine} /></td><td><Decision answer={theirs} /></td>
+              </tr>;
+            })}</tbody>
+          </table>
+          <p className="text-[var(--c-muted)] mt-2">Time from card display. A dash means no recorded answer.</p>
+        </details>
+      )}
       {/* Review cards */}
       {reviewCards.length > 0 && (
         <div className="w-full">
@@ -539,6 +597,7 @@ export function H2HResult({
                         </div>
                       )}
                     </div>
+                    <p className="text-xs whitespace-pre-wrap break-words max-h-40 overflow-auto">{card.body}</p>
                     {card.explanation && (
                       <div className="border-t border-[color-mix(in_srgb,var(--c-primary)_10%,transparent)] px-3 py-2">
                         <p className="text-[var(--c-muted)] text-xs font-mono leading-relaxed">{card.explanation}</p>

@@ -8,7 +8,7 @@ import { useNavVisibility } from '@/lib/NavVisibilityContext';
 import { version } from '@/package.json';
 import { playerGet, playerSet } from '@/lib/player-storage';
 
-const NAV_LINKS = [
+export const NAV_LINKS = [
   { label: 'HOME', path: '/play', match: (p: string) => p === '/play' },
   { label: 'PROFILE', path: '/profile', match: (p: string) => p.startsWith('/profile') },
   { label: 'INVENTORY', path: '/inventory', match: (p: string) => p.startsWith('/inventory') },

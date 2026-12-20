@@ -12,10 +12,19 @@ export const INTEL_SPEED_BONUS = 2;
 export const INTEL_SPEED_THRESHOLD_MS = 5000;
 export const INTEL_STREAK_BONUS = 2;
 export const INTEL_STREAK_MIN = 3;
+export const EVIDENCE_BONUS = 5;
+export const BOSS_BONUS = 5;
+export const BREACH_BONUS = 20;
+export const SWEEP_COST = 5;
+export const SWEEP_REWARD = 20;
 export const INTEL_FLOOR_CLEAR = [8, 10, 12, 15, 20] as const;
 export const INTEL_WRONG = -2;
 export const INTEL_WAGER_MULTIPLIER = 2;
 export const INTEL_WAGER_OPTIONS = [5, 10, 15] as const;
+export function canWager(gimmick: GimmickId | null, floor: number, upgrades: readonly string[] = []) {
+  return gimmick === 'CONFIDENCE' || (floor >= 1 && upgrades.includes('HIGH_ROLLER'));
+}
+
 export const INVESTIGATION_INSPECT_COST = 8;
 
 // Clearance (balanced: full perfect clear = ~60, realistic run = 15-30, max tree ~15-20 runs)
@@ -350,6 +359,8 @@ export interface RoguelikeRunState {
   operationName: string;
   playerId: string;
   currentFloor: number;
+  cleanSweep?: boolean;
+  breachRoute?: boolean;
   totalFloors: number;
   lives: number;
   maxLives: number;

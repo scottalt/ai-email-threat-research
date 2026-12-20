@@ -1,0 +1,82 @@
+
+#field-goal{display:none;position:fixed;z-index:47;left:3%;bottom:6%;text-align:left;padding:10px 14px;background:#071814ed;border:1px solid #456859;border-left:3px solid #ffc173;color:#e6f9e7;font:14px/1.6 jet,monospace}
+body[data-walk]:not([data-paused]) #field-goal{display:grid}
+#field-goal small,#casebook small,#casebook footer b{font:12px/1.5 jet,monospace;color:#ffc173;letter-spacing:.055em}
+@font-face{font-family:Field;src:url('./caveat-latin-600-normal.woff2') format('woff2');font-display:swap}
+#casebook{--ink:#203953;--red:#943721;--hand:Field,"Segoe Print",cursive;position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(94vw,950px);max-height:94dvh;overflow:auto;overscroll-behavior:contain;background:#392b23;border:6px solid #30251f;border-radius:14px;padding:9px;box-shadow:0 24px 60px #000b,inset 0 0 0 1px #987455;color:var(--ink);font:23px/1.15 var(--hand);text-align:left;transform:rotate(-.45deg)}
+#casebook::backdrop{background:#05090793;backdrop-filter:blur(3px)}
+#casebook header,#casebook nav,#casebook .folio{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#casebook header{position:sticky;top:-9px;z-index:4;background:#392b23;padding:4px 6px 0}
+#casebook button{font:inherit;color:var(--ink);border:none;background:transparent;cursor:pointer;padding:4px 6px;min-height:40px;touch-action:manipulation;text-decoration:underline;text-decoration-color:#334c6366;text-underline-offset:4px}
+#casebook header button{background:#bf9663;color:#31251a;padding:4px 17px;border-radius:7px 7px 0 0;text-decoration:none;box-shadow:inset 0 -5px 7px #59341144}
+#casebook header [aria-pressed=true]{background:#eee2bf;box-shadow:none}
+#casebook [data-close]{background:#883b2b;color:#fff2cd;font:14px jet,monospace}
+#casebook button:disabled{opacity:.6;cursor:default;text-decoration:none}
+#casebook button:enabled:is(:hover,:focus-visible){outline:2px dashed #aa603e;outline-offset:-2px;background:#f6d77e;color:#392416}
+#casebook .spread{display:grid;grid-template-columns:1fr 1fr;position:relative;box-shadow:0 2px #ad966a,0 4px #f6e8c8,0 7px #887855}
+#casebook .spread:after{content:"";position:absolute;inset:16px auto 16px 50%;width:40px;transform:translateX(-50%);background:linear-gradient(#403528,#e4e2d9 3px,#73614a 6px,#1e1916 8px,transparent 9px) center top/100% 54px;filter:drop-shadow(1px 3px 2px #39261d99);pointer-events:none}
+#casebook .leaf{min-width:0;position:relative;padding:25px 38px 29px;background:linear-gradient(to var(--edge,right),#ad7c421f,transparent 8%,transparent 88%,#60452d45 98%,#422d21a1),repeating-linear-gradient(transparent 0 31px,#5172963d 31px 32px),linear-gradient(90deg,transparent 24px,#ae544b66 24px 25px,transparent 25px),radial-gradient(ellipse at top left,#fcf6df,#e6d6ae);box-shadow:inset 0 0 19px #81552e22}
+#casebook .leaf+ .leaf{--edge:left}
+#casebook .leaf:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;mix-blend-mode:multiply;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23p)' opacity='.8' d='M0 0h160v160H0z'/%3E%3C/svg%3E")}
+#casebook .folio,#casebook small,#casebook footer b{font:12px/1.5 jet,monospace;letter-spacing:.09em;color:#714531}
+#casebook .folio{border-bottom:1px solid #8e513f77;margin-bottom:17px}
+#casebook h2{font:36px/1.06 var(--hand);color:#18334b;margin:8px 0;transform:rotate(-1deg)}
+#casebook p{margin:8px 0 16px}
+#casebook .task{display:flex;align-items:center;gap:12px;min-height:48px;font-size:25px}
+#casebook .task span{border:2px solid #45515b;border-radius:3px 6px 2px 5px;width:19px;height:19px;line-height:13px;color:#326344;font-size:31px;transform:rotate(-5deg);flex:none}
+#casebook .current{background:linear-gradient(178deg,transparent 25%,#edc44d80 28% 76%,transparent 80%);color:var(--red)}
+#casebook .done{text-decoration:line-through;color:#476153}
+#casebook .memo aside{position:relative;background:linear-gradient(115deg,#fff1ad,#e9ce78);padding:18px 18px 1px;transform:rotate(2deg);box-shadow:1px 4px 6px #41281047;margin:21px 0}
+#casebook .memo aside:before,#casebook .sample:before{content:"";position:absolute;top:-10px;left:32%;width:36%;height:22px;background:#dbc596aa;transform:rotate(-6deg);box-shadow:0 1px 2px #4d37232b;z-index:1}
+#casebook .memo aside h2{font-size:29px;color:var(--red)}
+#casebook footer{border-top:2px dashed #64564677;padding-top:10px;margin-top:14px}
+
+#casebook .questions,#casebook .evidence{display:flex;flex-wrap:wrap;gap:2px 8px}
+#casebook .questions button,#casebook [data-q=item]{color:#863321;font-size:21px}
+#casebook .evidence button{flex:1 1 45%;text-align:left;font-size:21px}
+#casebook .evidence [aria-pressed=true]{background:#f3ce71;color:#7c2917}
+#casebook .sample{position:relative;width:min(96%,280px);margin:22px auto 10px;transform:rotate(-2deg)}
+#casebook canvas{display:block;position:static;width:100%!important;height:auto!important;box-shadow:1px 4px 9px #35241655}
+#casebook .cassette{margin:40px auto 18px;width:94%;aspect-ratio:1.6;border:7px solid #2a2b2b;border-radius:10px;box-shadow:2px 7px 9px #0006;transform:rotate(-4deg);text-align:center;background:radial-gradient(circle at 29% 50%,#ebddbb 4%,#252622 5% 11%,transparent 12%),radial-gradient(circle at 71% 50%,#ebddbb 4%,#252622 5% 11%,transparent 12%),linear-gradient(#ede7d5 34%,#a44627 34% 65%,#d6b369 65% 77%,#333 77%)}
+@media(prefers-reduced-motion:no-preference){
+ #casebook[open]{animation:unfold .24s ease-out}
+ #casebook .pages>h2,#casebook .sample canvas,#casebook .memo aside{animation:leaf-in .22s ease-out;transform-origin:left}
+ @keyframes unfold{from{opacity:0;transform:translateY(8vh) rotate(-4deg)}}
+ @keyframes leaf-in{from{opacity:.4;transform:perspective(700px) rotateY(-26deg)}}
+}
+@media(max-width:800px){
+ #casebook{transform:none;padding:4px;border-width:4px;font-size:21px}
+ #casebook header{top:-4px;padding:0}
+ #casebook header button{padding:4px 9px;font-size:19px;min-height:44px}
+ #casebook .spread{display:block}
+ #casebook .spread:after{display:none}
+ #casebook .leaf{padding:14px 16px 10px 32px;--edge:left}
+ #casebook .leaf+.leaf{border-top:1px dashed #865e46;padding-top:5px}
+ #casebook .leaf+.leaf .folio{display:none}
+ #casebook .folio{margin-bottom:8px}
+ #casebook .task{min-height:35px;font-size:22px}
+ #casebook h2{font-size:29px}
+ #casebook .memo aside{margin:12px 0;padding:12px 13px 1px}
+ #casebook .questions button{font-size:19px;min-height:44px}
+ #casebook .sample{width:min(90%,230px)}
+}
+@media(max-width:760px),(pointer:coarse){#field-goal{bottom:26%;left:5%;font-size:12px;padding:7px 11px}#field-goal small{font-size:10px}}
+@media(max-height:540px){#field-goal{bottom:auto;top:12%;font-size:11px}}
+#casebook p{color:var(--ink);line-height:1.2}#casebook header nav{display:flex;width:auto;align-items:flex-end}#casebook header button{width:auto;white-space:nowrap}#casebook header{align-items:flex-end}@media(max-width:380px){#casebook header button{padding:4px 5px}}
+#casebook p{font:22px/1.17 var(--hand);letter-spacing:normal;text-shadow:none}@media(max-width:800px){#casebook p{font-size:20px}}
+
+#casebook [data-flip],#casebook [data-play]{font:22px var(--hand);min-height:44px}
+#casebook .spread>.binding,#casebook .spread>.turning{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;display:block;transform:none;filter:none}
+#casebook .binding{z-index:0}
+#casebook .turning{z-index:3;visibility:hidden;filter:drop-shadow(5px 6px 7px #291a1066)!important}
+#casebook .leaf{z-index:1}
+#casebook .bound .leaf{background:transparent;box-shadow:none}
+#casebook .bound:after,#casebook .bound .leaf:after{display:none}
+#casebook .bound{background:#e9dfc5;box-shadow:1px 2px #ad966a,2px 4px #f6e8c8,2px 6px #887855,3px 7px #d5c69e}
+#casebook .bound .pages>h2,#casebook .bound .sample canvas,#casebook .bound aside{animation:none}
+
+body[data-paused] #casebook #incoming-radio{display:block;margin:0;bottom:auto;right:auto;text-align:left}
+#casebook header #incoming-radio{position:absolute;top:100%;width:96%}
+#casebook #incoming-radio:popover-open{top:max(12px,env(safe-area-inset-top));left:50%}
+#casebook #incoming-radio div{font:inherit;color:inherit}
+@media(max-width:800px),(max-height:810px){#casebook #incoming-radio:popover-open{top:calc(3dvh + 57px)}}

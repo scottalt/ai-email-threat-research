@@ -1,0 +1,136 @@
+#screen {
+ border-radius:4.61% / 7.05%;
+ isolation:isolate;
+ box-shadow:0 0 0 2px #000d,0 3px 3px #b1efea44;
+}
+.flight-glass::before,#screen::before,body:not(.flat) #screen::after,.flight-glass::after {
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:5;
+ pointer-events:none;
+ border-radius:inherit;
+}
+#screen::before {box-shadow:inset 0 0 9px #0008}
+body:not(.flat) #screen {
+ clip-path:shape(from 50% 0,curve to 93% 1.4% with 75% 0,curve to 98.9% 10% with 98.6% 1.5%,curve to 98.9% 90% with 101% 50%,curve to 93% 98.6% with 98.6% 98.5%,curve to 7% 98.6% with 50% 101.4%,curve to 1.1% 90% with 1.4% 98.5%,curve to 1.1% 10% with -1% 50%,curve to 7% 1.4% with 1.4% 1.5%,curve to 50% 0 with 25% 0,close);
+}
+body:not(.flat) #screen::before,.flight-glass::before {
+ background:radial-gradient(ellipse at center,transparent 49%,#0003 76%,#0008 99%),
+ repeating-linear-gradient(rgba(0,0,0,.085) 0 1px,transparent 1px 3px);
+ box-shadow:inset 0 6px 14px #000d,inset 0 0 22px 5px #000b,inset 0 -7px 9px #7effd534;
+}
+body:not(.flat) #screen::after,.flight-glass::after {
+ background:radial-gradient(ellipse at 91% 8%,rgba(171,209,255,var(--sheen,0)),transparent 37%),var(--optics,none) center/100% 100% no-repeat;
+ z-index:6;
+}
+
+/* Preserve tube depth in the compact layout. Keep the controls on a
+   stationary lower rail when the rest of the desk leaves the viewport. */
+.flat main {background:linear-gradient(#101b1c,#243132 93%,#121918 94%,#070e0f)}
+.flat main canvas {opacity:0}
+.flat main #screen {
+ border:3px solid #192a29;
+ border-radius:4% / 2.5%;
+ box-shadow:0 1px 0 #74817a,0 4px 9px #000, inset 0 0 18px #000;
+}
+.flat main #screen::after {
+ inset:0;z-index:5;
+ background:radial-gradient(ellipse at 15% -8%,#ffdda215,transparent 34%),
+ linear-gradient(115deg,transparent 64%,#c3faff06 82%,transparent 92%),
+ repeating-linear-gradient(#0000000d 0 1px,transparent 1px 3px);
+}
+.flat main #screen::before {box-shadow:inset 0 0 14px #0009,inset 0 2px 2px #b0faff30}
+.flat main :is(#crt-dial,#crt-power){
+ background:linear-gradient(#2a3736,#101716);
+ box-shadow:inset 0 1px #70807b,0 2px 3px #000;
+ border:1px solid #050d0c;
+}
+.flat main #crt-power{border-radius:50%;width:44px}
+body:not(.flat) #screen::before,.flight-glass::before {
+ background:radial-gradient(ellipse at center,transparent 46%,#0003 78%,#0009 100%),
+ repeating-linear-gradient(90deg,#ff706005 0 1px,#60ff8005 1px 2px,#508aff05 2px 3px),
+ repeating-linear-gradient(#0002 0 1px,transparent 1px 3px);
+}
+#screen :is(h1,strong,.title,.on){text-shadow:0 0 .16em currentColor,0 0 .65em color-mix(in srgb,currentColor 35%,transparent)}
+#screen button.on{text-shadow:none}
+@media(max-aspect-ratio:1/1){
+ body:not(.flat) .title button{font-size:1.3em;padding:.5em 1.7em}
+}
+
+/* Phosphor light is behind the surface reflection. */
+body:not(.flat) #screen>.raster{
+ filter:var(--tube-filter,none);
+ text-shadow:0 0 .14em color-mix(in srgb,currentColor 32%,transparent),0 0 .48em color-mix(in srgb,currentColor 24%,transparent);
+}
+body:not(.flat) #screen::before,.flight-glass::before{
+ background:
+ radial-gradient(ellipse at 50% 48%,transparent 51%,#01060938 74%,#000b 99%),
+ repeating-linear-gradient(transparent 0 1px,#00000015 1.6px,#00000020 2px,transparent 2.5px);
+ box-shadow:inset 0 8px 16px #000d,inset 0 0 22px 6px #010505cc,inset 0 -7px 8px #84ffe438
+}
+#screen .title{
+ background:
+ radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--g) 8%,transparent),transparent 62%),
+ linear-gradient(90deg,transparent 49%,#86ffd608 50%,transparent 51%) 0 0/5cqw 100%,
+ linear-gradient(transparent 49%,#86ffd608 50%,transparent 51%) 0 0/100% 5cqw
+}
+.title>svg{overflow:visible;filter:drop-shadow(0 0 .11em currentColor) drop-shadow(0 0 .65em color-mix(in srgb,currentColor 32%,transparent))}
+#screen header,#screen footer{border-color:color-mix(in srgb,var(--g) 45%,transparent)}
+#screen header strong:before{content:'';display:inline-block;width:.55em;height:.82em;background:currentColor;margin-right:.65em;box-shadow:0 0 .6em currentColor}
+#screen .menu button,#screen nav button{background:linear-gradient(95deg,color-mix(in srgb,var(--g) 8%,transparent),transparent);border-color:color-mix(in srgb,var(--g) 65%,transparent)}
+#screen :is(nav,.menu) button:hover{background:var(--g);color:#03120c}
+#screen .on{box-shadow:0 0 .8em color-mix(in srgb,var(--g) 35%,transparent),inset 0 0 .15em #fff9}
+
+/* Phosphor key legends with beveled high and low edges under the glass. */
+#screen .raster section:not(.title){
+ font-size:min(2.45cqw,3.32cqh);
+ line-height:1.4;
+ letter-spacing:.015em;
+}
+#screen .raster :is(h1,h2,strong){letter-spacing:.025em;font-weight:700}
+#screen .raster h2{font-size:1.28em;line-height:1.24;margin:.45em 0}
+#screen .raster p{color:color-mix(in srgb,var(--g) 24%,#f3fff9);line-height:1.52}
+#screen .raster button{
+ font-weight:600;
+ border:1px solid color-mix(in srgb,currentColor 65%,transparent);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--g) 10%,transparent),transparent 70%);
+ box-shadow:inset 0 1px color-mix(in srgb,var(--g) 13%,transparent),inset 0 -2px #0005,0 2px 3px #0004;
+ border-radius:3px;
+}
+#screen .raster button:is(.on,:hover,:focus-visible){
+ color:#03170f;border-color:var(--g);
+ background:linear-gradient(color-mix(in srgb,var(--g) 76%,white),var(--g) 36%,color-mix(in srgb,var(--g) 85%,black));
+ box-shadow:inset 0 1px #fff9,inset 0 -2px #071c1744,0 0 .72em color-mix(in srgb,var(--g) 36%,transparent);
+ text-shadow:0 1px #fff3;
+}
+#screen .raster button:active{box-shadow:inset 0 2px 5px #0006;translate:0 1px}
+#screen .raster .radio button{font-size:.91em}
+#screen .raster .menu button{padding:.39em .6em}
+#screen .raster .menu{gap:.44em}
+#screen .raster .title button{letter-spacing:.14em}
+@container (aspect-ratio < 1){
+ #screen .raster section:not(.title){font-size:min(4.15cqw,2.5cqh)}
+ #screen .raster .menu button{padding:.62em .65em}
+}
+.night #screen{box-shadow:0 0 14px #46ffad22,inset 0 0 20px #000a}
+.night:not(.flat) #screen::before{box-shadow:inset 0 7px 15px #000d,inset 0 0 24px #000a,inset 0 -6px 11px #4effb02b}
+
+body:not(.flat) main button.device:not(.dock):is(:hover,:active){
+ background:transparent;outline:none;box-shadow:none
+}
+body:not(.flat) main button.device:not(.dock):focus-visible{outline:1px solid #ffdd96}
+body:not(.flat) main .device:not(.dock):hover::after{
+ content:attr(title);position:absolute;top:100%;right:0;font:12px jet,monospace;white-space:nowrap;
+ color:#ffde9d;background:#101511eb;border:1px solid #cfa36070;padding:5px 8px;pointer-events:none
+}
+body:not(.flat) main #lamp:not(.dock):hover::after{left:40%;right:auto}
+@media(hover:none){main .device:hover::after{display:none}}
+@media (min-width:760px){
+ body:not(.flat) #screen>.raster::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:repeating-linear-gradient(90deg,#ff3f3010 0 1px,#55ff980b 1px 2px,#709aff13 2px 3px);
+  mix-blend-mode:screen;
+ }
+}
+.phosphor-tail{position:absolute;pointer-events:none;inset:5% 6% auto;font-size:2.3cqw;filter:blur(1.4px);white-space:nowrap;overflow:hidden}

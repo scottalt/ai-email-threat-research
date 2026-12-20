@@ -1,0 +1,16 @@
+﻿.paper-hit{position:absolute;transform:translate(-50%,-50%);z-index:3;cursor:zoom-in;border:none;color:transparent!important;font-size:0}
+.paper-hit:hover,.paper-hit:focus-visible{outline:1px dashed #f9db99;outline-offset:4px;background:#ffd28512!important}
+.paper-hit.small{left:8px!important;top:8px!important;width:62px!important;height:40px!important;transform:none;color:#ffcd85!important;background:#101b1eeb!important;font:12px jet;border:1px solid #776444;border-radius:6px}
+.paper-hit.small+.paper-hit.small{left:76px!important}
+.entry .paper-hit,.flat .paper-hit{display:none}
+#keepsake{background:none;border:none;overflow:visible;padding:0;color:#ffdc99;perspective:1200px}
+#keepsake::backdrop{background:#04090b9c;backdrop-filter:blur(6px)}
+#keepsake .print{width:min(80vw,57dvh,465px);aspect-ratio:6/7;position:relative;transform-style:preserve-3d;cursor:pointer}
+#keepsake canvas{backface-visibility:hidden;box-shadow:0 18px 50px #0009;transition:transform .5s cubic-bezier(.25,.7,.24,1)}
+#keepsake canvas+canvas{transform:rotateY(180deg)}
+#keepsake .reverse canvas:first-child{transform:rotateY(-180deg)}
+#keepsake .reverse canvas+canvas{transform:rotateY(0)}
+.paper-tools{display:flex;justify-content:center;gap:12px;margin-top:20px}
+.paper-tools button{font:13px jet;padding:10px;background:#0e1718}
+.reduce #keepsake canvas{transition:none}
+@media(prefers-reduced-motion:reduce){#keepsake canvas{transition:none}}

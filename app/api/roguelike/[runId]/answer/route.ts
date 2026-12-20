@@ -1,3 +1,4 @@
+import { evidenceAnswer } from '@/lib/roguelike-incidents';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
@@ -13,8 +14,11 @@ import {
   INTEL_STREAK_BONUS,
   INTEL_STREAK_MIN,
   INTEL_FLOOR_CLEAR,
+  SWEEP_REWARD, EVIDENCE_BONUS, BOSS_BONUS, BREACH_BONUS,
   INTEL_WRONG,
   INTEL_WAGER_MULTIPLIER,
+  INTEL_WAGER_OPTIONS,
+  canWager,
   calculateCardScore,
   calculateStreakIntel,
 } from '@/lib/roguelike';
@@ -22,8 +26,7 @@ import { hasPerk, hasSynergy } from '@/lib/roguelike-perks';
 import type { Card } from '@/lib/types';
 import type { RoguelikeCardAssignment } from '@/lib/roguelike-cards';
 
-// Fix 6: Allowed wager values
-const VALID_WAGERS = new Set([5, 10, 20]);
+const VALID_WAGERS = new Set<number>(INTEL_WAGER_OPTIONS);
 
 // POST /api/roguelike/[runId]/answer — Submit an answer for the current card
 export async function POST(
@@ -97,6 +100,15 @@ export async function POST(
       );
     }
 
+    if (wager !== undefined && wager !== 0) {
+      if (!VALID_WAGERS.has(wager) || !canWager(state.currentGimmick, state.currentFloor, state.activeUpgrades)) {
+        return NextResponse.json({ error: 'Wager unavailable. Skip or choose a listed amount.' }, { status: 400 });
+      }
+      if (wager > state.intel) {
+        return NextResponse.json({ error: 'Insufficient Intel. Lower or skip your wager.' }, { status: 400 });
+      }
+    }
+
     // ── Load full cards from Redis for current floor ──
     const cardsStored = await redis.get<string>(`roguelike:cards:${runId}:${state.currentFloor}`);
     if (!cardsStored) return NextResponse.json({ error: 'Floor cards not found' }, { status: 404 });
@@ -150,6 +162,13 @@ export async function POST(
     let streakMilestone: { type: 'intel' | 'life'; amount: number } | null = null;
 
     // ── Update lives and deaths ──
+    const boss = currentCardId === 'incident-' + state.currentFloor && cardIndex === ROGUELIKE_CARDS_PER_FLOOR - 1;
+    const bossBonus = boss && correct ? (state.breachRoute ? BREACH_BONUS : BOSS_BONUS) : 0;
+    const key = boss ? evidenceAnswer(card) : undefined;
+    const evidenceBonus = correct && key && body.evidence === key ? EVIDENCE_BONUS : 0;
+    const evidenceNote = !key || !body.evidence ? '' : evidenceBonus
+      ? `Evidence verified (+${evidenceBonus} Intel). `
+      : body.evidence === key ? 'Evidence matched, verdict missed. ' : `Evidence missed. Verified: ${key}. `;
     let newLives = state.lives;
     let newDeaths = state.deaths;
 
@@ -161,7 +180,7 @@ export async function POST(
         const shieldIdx = state.perks.indexOf('SHIELD');
         state = { ...state, perks: state.perks.filter((_, i) => i !== shieldIdx), usedDefensivePerk: true };
       } else {
-        newLives = state.lives - 1;
+        newLives = Math.max(0, state.lives - (boss && state.breachRoute ? 2 : 1));
         newDeaths = state.deaths + 1;
       }
     }
@@ -219,13 +238,9 @@ export async function POST(
       }
     }
 
-    // ── Handle wager (Fix 6: validate against allowed values) ──
-    let wagerDelta = 0;
-    if (typeof wager === 'number' && wager > 0 && VALID_WAGERS.has(wager) && state.intel >= wager) {
-      wagerDelta = correct ? wager * (INTEL_WAGER_MULTIPLIER - 1) : -wager;
-    }
+    const stake = wager ?? 0;
+    const wagerDelta = correct ? stake * (INTEL_WAGER_MULTIPLIER - 1) : -stake;
 
-    // ── Update intel and score ──
     const newIntel = Math.max(0, state.intel + intelDelta + wagerDelta + synergyRefund);
     const newScore = state.score + cardScore;
 
@@ -243,6 +258,8 @@ export async function POST(
     let newStatus: RoguelikeRunState['status'] = state.status;
     let newFloorsCleared = state.floorsCleared;
     let newIntelFinal = newIntel;
+    const sweepWon = state.cleanSweep && floorComplete &&
+      newCardHistory.slice(-ROGUELIKE_CARDS_PER_FLOOR).every(entry => typeof entry !== 'string' && entry.correct);
 
     let finalLives = newLives;
 
@@ -251,7 +268,7 @@ export async function POST(
     } else if (floorComplete) {
       // Floor completed — award floor clear intel bonus
       const floorClearBonus = INTEL_FLOOR_CLEAR[Math.min(state.currentFloor, INTEL_FLOOR_CLEAR.length - 1)] ?? 10;
-      newIntelFinal = newIntel + floorClearBonus;
+      newIntelFinal = newIntel + bossBonus + evidenceBonus + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
       newFloorsCleared = state.floorsCleared + 1;
 
       // FIELD_MEDIC upgrade: heal 1 life on floor clear (if below max)
@@ -292,11 +309,15 @@ export async function POST(
     return NextResponse.json({
       correct,
       isPhishing: card.isPhishing,
-      explanation: card.explanation,
+      explanation: boss
+        ? (correct ? `Boss contained (+${bossBonus} Intel). ` : 'Boss escaped. ') + evidenceNote + card.explanation
+        : card.explanation,
       technique: card.technique ?? null,
       cardScore,
       lives: finalLives,
       intel: newIntelFinal,
+      sweepResult: state.cleanSweep && floorComplete ? (sweepWon ? "won" : "missed") : null,
+      wagerDelta,
       score: newScore,
       streak: newStreak,
       status: newStatus,

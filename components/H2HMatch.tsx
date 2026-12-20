@@ -1,5 +1,8 @@
 'use client';
 
+import { Race, Signal } from './Duel';
+import styles from './Duel.module.css';
+
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { SafeDealCard } from '@/lib/card-utils';
 import { parseFrom } from '@/lib/parseFrom';
@@ -242,7 +245,9 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
   const [opponentIndex, setOpponentIndexRaw] = useState(0);
   const setOpponentIndex = (v: number | ((prev: number) => number)) => {
     setOpponentIndexRaw((prev) => {
-      const next = typeof v === 'function' ? v(prev) : v;
+      const incoming = typeof v === 'function' ? v(prev) : v;
+      if (!Number.isInteger(incoming) || incoming < prev || incoming > H2H_CARDS_PER_MATCH) return prev;
+      const next = incoming;
       opponentIndexRef.current = next;
       return next;
     });
@@ -280,6 +285,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
   const [flash, setFlash] = useState<'correct' | 'wrong' | null>(null);
   const [finished, setFinished] = useState(false);
   // playingItOut removed — elimination goes straight to result screen
+  const [keys, setKeys] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showForfeitConfirm, setShowForfeitConfirm] = useState(false);
   const [afkWarning, setAfkWarning] = useState<number | null>(null); // seconds remaining before AFK forfeit
@@ -659,6 +665,20 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBot, matchStarted, loading, eliminated, finished, cards.length]);
 
+  useEffect(() => {
+    if (!keys || !matchStarted || submitting || loading || eliminated || finished || showForfeitConfirm || !cards[cardIndex]) return;
+    function answerKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || matchEndedRef.current) return;
+      if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable=true],[role=dialog]')) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'p' && key !== 'l') return;
+      event.preventDefault();
+      void submitAnswer(key === 'p' ? 'phishing' : 'legit');
+    }
+    window.addEventListener('keydown', answerKey);
+    return () => window.removeEventListener('keydown', answerKey);
+  });
+
   // ── Submit answer ──
   async function submitAnswer(userAnswer: 'phishing' | 'legit') {
     if (submitting) return;
@@ -691,7 +711,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
         }
 
         // Broadcast progress (skip for bot — no opponent listening)
-        if (!isBot) {
+        if (!isBot && data.correct) {
           try { broadcastProgress(channelRef.current, playerId, cardIndex); } catch { /* non-fatal */ }
         }
 
@@ -932,12 +952,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
               </div>
             </div>
 
-            {/* VS divider */}
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-[color-mix(in_srgb,var(--c-primary)_20%,transparent)]" />
-              <span className="text-[#ff0080] text-lg font-black tracking-widest">VS</span>
-              <div className="flex-1 h-px bg-[color-mix(in_srgb,var(--c-primary)_20%,transparent)]" />
-            </div>
+            <Signal locked />
 
             {/* Opponent */}
             <div className="flex items-center gap-3 px-2">
@@ -953,6 +968,10 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
               </div>
             </div>
 
+            {countdown === null && <label className="flex items-center justify-center gap-2 text-xs text-[var(--c-secondary)]">
+              <input type="checkbox" checked={keys} onChange={e => setKeys(e.target.checked)} />
+              Keyboard · P for phishing / L for legit
+            </label>}
             {countdown !== null ? (
               /* Both ready — dramatic countdown */
               <div className="space-y-3">
@@ -976,7 +995,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
                 {!ready ? (
                   <div className="space-y-2">
                     <button
-                      onClick={handleReady}
+                      data-launch="" onClick={handleReady}
                       className="w-full py-3 term-border border-2 border-[rgba(255,0,128,0.5)] text-[#ff0080] font-mono font-bold tracking-widest text-sm hover:bg-[rgba(255,0,128,0.06)] active:scale-95 transition-all"
                     >
                       [ ACCEPT MATCH ]
@@ -1096,34 +1115,9 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          {myBadgeIcon && <span className={`text-[var(--c-primary)] ${myBadgeRarity ? RARITY_BADGE_CLASS[myBadgeRarity] : ''}`}>{myBadgeIcon}</span>}
-          <span className="font-bold text-base">{renderName(myName, myNameEffect, 'var(--c-primary)')}</span>
-          {myBadgeName && <span className={`text-xs ${myBadgeRarity ? RARITY_BADGE_CLASS[myBadgeRarity] : ''}`} style={{ color: myBadgeRarity ? RARITY_COLORS[myBadgeRarity] : 'var(--c-primary)' }}>[{myBadgeName}]</span>}
-          <ProgressSquares completed={myProgress} total={H2H_CARDS_PER_MATCH} />
-          <span className="text-[var(--c-primary)] text-sm">{myProgress}/{H2H_CARDS_PER_MATCH}</span>
-        </div>
+        <span className="text-xs text-[var(--c-secondary)]">{keys ? 'P / L · KEYS ON' : 'SINGLE ROUND'}</span>
       </div>
-
-      {/* Opponent progress bar */}
-      <div className="w-full term-border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${opponentThemeColor} 30%, transparent)` }}>
-        <div className="flex items-center justify-between font-mono">
-          <div className="flex items-center gap-2">
-            {opponentBadgeIcon && <span className={opponentBadgeRarity ? RARITY_BADGE_CLASS[opponentBadgeRarity] : ''} style={{ color: opponentThemeColor }}>{opponentBadgeIcon}</span>}
-            <span className="font-bold text-base">{renderName(opponentName, opponentNameEffect, opponentThemeColor)}</span>
-            {opponentBadgeName && <span className={`text-xs ${opponentBadgeRarity ? RARITY_BADGE_CLASS[opponentBadgeRarity] : ''}`} style={{ color: opponentBadgeRarity ? RARITY_COLORS[opponentBadgeRarity] : opponentThemeColor }}>[{opponentBadgeName}]</span>}
-          </div>
-          <div className="flex items-center gap-2">
-            <ProgressSquares completed={opponentIndex} total={H2H_CARDS_PER_MATCH} />
-            <span className="text-sm" style={{ color: opponentThemeColor }}>{opponentIndex}/{H2H_CARDS_PER_MATCH}</span>
-          </div>
-        </div>
-        {opponentEliminated && (
-          <div className="text-[#ff3333] text-xs font-mono tracking-widest mt-1">
-            OPPONENT ELIMINATED
-          </div>
-        )}
-      </div>
+      <Race mine={myProgress} rival={opponentIndex} name={opponentName} out={opponentEliminated} />
 
       {/* Bot eliminated overlay */}
       {opponentEliminated && isBot && (
@@ -1142,8 +1136,9 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
       </div>
 
       {/* Answer buttons */}
-      <div className="w-full flex gap-3">
+      <div data-verdict="" className={`${styles.actions} w-full flex gap-3`}>
         <button
+          aria-keyshortcuts={keys ? 'P' : undefined}
           onClick={() => submitAnswer('phishing')}
           disabled={submitting}
           className="flex-1 py-4 border border-[rgba(255,51,51,0.5)] text-[#ff3333] font-mono font-bold tracking-widest text-sm hover:bg-[rgba(255,51,51,0.1)] active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none btn-glow"
@@ -1151,6 +1146,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
           PHISHING
         </button>
         <button
+          aria-keyshortcuts={keys ? 'L' : undefined}
           onClick={() => submitAnswer('legit')}
           disabled={submitting}
           className="flex-1 py-4 border border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)] text-[var(--c-primary)] font-mono font-bold tracking-widest text-sm hover:bg-[color-mix(in_srgb,var(--c-primary)_10%,transparent)] active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none btn-glow"

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { OfficeFeed } from './Office';
+import { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import { RoguelikeHUD } from './RoguelikeHUD';
 import { RoguelikePerkShop } from './RoguelikePerkShop';
 import { RoguelikeResult } from './RoguelikeResult';
@@ -8,18 +9,20 @@ import { RoguelikeUpgrades } from './RoguelikeUpgrades';
 import { RoguelikeFeedback } from './RoguelikeFeedback';
 import { RoguelikeWager } from './RoguelikeWager';
 import { RoguelikeFloorIntro } from './RoguelikeFloorIntro';
+import { Incident } from './Deadlock';
 import { RoguelikeCardDisplay } from './RoguelikeCardDisplay';
 import type { UpgradeId } from '@/lib/roguelike-upgrades';
 import { useSigint } from '@/lib/SigintContext';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
 import { playCorrect, playWrong, playFloorClear, playLifeLost } from '@/lib/sounds';
 import { getTimerDuration } from '@/lib/roguelike-gimmicks';
-import { GIMMICK_DEFS, INTEL_WAGER_OPTIONS, ROGUELIKE_FLOORS } from '@/lib/roguelike';
+import { BOSS_BONUS, BREACH_BONUS, SWEEP_REWARD, GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
 import type { GimmickId, PerkId, CardModifier } from '@/lib/roguelike';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface SafeCard {
+  evidence?: { prompt: string; options: string[] };
   _idx: number;
   type: string;
   from: string;
@@ -34,6 +37,8 @@ interface RoguelikeCardAssignment {
 }
 
 interface FeedbackData {
+  sweepResult?: 'won' | 'missed' | null;
+  wagerDelta: number;
   correct: boolean;
   isPhishing: boolean;
   explanation: string;
@@ -77,6 +82,7 @@ const SLOW_TIME_BONUS = 5000;
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
+  const office = useContext(OfficeFeed);
   const { triggerSigint, triggerCustom } = useSigint();
   const { soundEnabled } = useSoundEnabled();
 
@@ -111,6 +117,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const [cardIndex, setCardIndex] = useState(0);
 
   // ── Shop state ──
+  const [evidence, setEvidence] = useState<string | null>(null);
+  const [breach, setBreach] = useState(false);
+  const [sweepResult, setSweepResult] = useState<'won' | 'missed' | null>(null);
   const [shopPerks, setShopPerks] = useState<PerkId[]>([]);
   const [shopSynergies, setShopSynergies] = useState<Record<string, { name: string; description: string }>>({});
   const [nextGimmick, setNextGimmick] = useState<GimmickId | null>(null);
@@ -122,7 +131,6 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Gimmick-specific state ──
   const [wrongShake, setWrongShake] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<'legit' | 'phishing' | null>(null);
-  const [selectedWager, setSelectedWager] = useState<number>(0);
   const [wagerResult, setWagerResult] = useState<{ won: boolean; amount: number } | null>(null);
   const [inspectedFields, setInspectedFields] = useState<Set<string>>(new Set());
   const [freeInspections, setFreeInspections] = useState(0);
@@ -224,6 +232,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Compute effective timer duration for current card ──
   const getEffectiveTimerMs = useCallback((): number | null => {
     const currentAssignment = assignments[cardIndex] ?? null;
+    if (currentAssignment?.cardId === `incident-${floor}`) return null;
     const currentModifiers: CardModifier[] = currentAssignment?.modifiers ?? [];
 
     // UNDER_PRESSURE gimmick timer (primary or secondary)
@@ -276,6 +285,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
         setRunId(data.runId);
         setOperationName(data.operationName);
+        setBreach(false);
         setFloor(data.currentFloor);
         setTotalFloors(data.totalFloors);
         setLives(data.lives);
@@ -359,7 +369,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
   // ── Timer expiry — auto-submit wrong answer ──
   useEffect(() => {
-    if (!timerActive && timerProgress <= 0 && phase === 'floor' && timerDurationMs > 0) {
+    if (getEffectiveTimerMs() !== null && !timerActive && timerProgress <= 0 && phase === 'floor' && timerDurationMs > 0) {
       // Timer expired — force wrong answer
       handleAnswer('legit', true);
     }
@@ -377,8 +387,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const blackoutRedactSubject = isBlackout && cardIndex % 2 !== 0;
 
   // ── CONFIDENCE gimmick / HIGH_ROLLER upgrade (wager from floor 2+) ──
-  const isConfidence = gimmick === 'CONFIDENCE' ||
-    (ownedUpgrades.includes('HIGH_ROLLER') && floor >= 1);
+  const isConfidence = canWager(gimmick, floor, ownedUpgrades);
 
   // ── Finalize run (PATCH) ──
   async function finalizeRun(id: string): Promise<ResultData | null> {
@@ -417,7 +426,6 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
     // If CONFIDENCE gimmick and not a timer expiry, show wager UI first
     if (isConfidence && !timerExpired && phase !== 'wager') {
       setPendingAnswer(userAnswer);
-      setSelectedWager(0);
       setWagerResult(null);
       setPhase('wager');
       answering.current = false;
@@ -431,10 +439,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       timeFromRenderMs,
     };
 
+    if (currentCard.evidence && evidence) bodyPayload.evidence = evidence;
+
     // Include wager if in confidence mode
-    const effectiveWager = wager > 0 ? wager : selectedWager;
-    if (isConfidence && effectiveWager > 0) {
-      bodyPayload.wager = effectiveWager;
+    if (isConfidence && wager > 0) {
+      bodyPayload.wager = wager;
     }
 
     try {
@@ -474,13 +483,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         shakeTimeoutRef.current = setTimeout(() => setWrongShake(false), 700);
       }
 
-      // Wager result
-      if (isConfidence && effectiveWager > 0) {
-        setWagerResult({
-          won: data.correct,
-          amount: effectiveWager,
-        });
-      }
+      setWagerResult(data.wagerDelta
+        ? { won: data.wagerDelta > 0, amount: Math.abs(data.wagerDelta) }
+        : null);
 
       // Sounds
       if (soundEnabled) {
@@ -594,7 +599,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         }
 
         // Priority 4: Overconfidence (high wager on wrong answer)
-        if (!firedReactive && !data.correct && selectedWager >= 15) {
+        if (!firedReactive && !data.correct && data.wagerDelta <= -15) {
           triggerCustom([pickLine(REACTIVE_LINES.overconfidence)], 'COPY');
           lastReactiveCard.current = cardIndex;
           firedReactive = true;
@@ -638,6 +643,8 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         }
       }
 
+      setSweepResult(data.sweepResult ?? null);
+      setEvidence(null);
       setFeedbackData(data);
       setPendingAnswer(null);
       setPhase('feedback');
@@ -645,6 +652,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
     } catch (err) {
       console.error('[RoguelikeRun] Answer failed:', err);
+      showToast('Answer could not be confirmed. Please try again.');
       answering.current = false;
     }
   }
@@ -680,13 +688,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Submit wager ──
   function handleWagerConfirm(amount: number) {
     if (!pendingAnswer) return;
-    setSelectedWager(amount);
     handleAnswer(pendingAnswer, false, amount);
   }
 
   function handleWagerSkip() {
     if (!pendingAnswer) return;
-    setSelectedWager(0);
     handleAnswer(pendingAnswer, false, 0);
   }
 
@@ -831,9 +837,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── Skip shop / advance to next floor ──
-  async function handleSkipShop() {
+  async function handleSkipShop(sweep: boolean, risk: boolean) {
     if (!runId) return;
-    await advanceToNextFloor(runId);
+    await advanceToNextFloor(runId, sweep, risk);
   }
 
   // ── Pause mission ──
@@ -911,10 +917,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── POST next-floor and either start next floor or finalize ──
-  async function advanceToNextFloor(id: string) {
+  async function advanceToNextFloor(id: string, sweep = false, risk = false) {
     try {
-      const res = await fetch(`/api/roguelike/${id}/next-floor`, { method: 'POST' });
+      const res = await fetch(`/api/roguelike/${id}/next-floor?route=${risk ? 'breach' : 'patrol'}${sweep ? '&contract=sweep' : ''}`, { method: 'POST' });
       if (!res.ok) {
+        if (phase === 'shop') throw new Error('Floor unavailable');
         const result = await finalizeRun(id);
         setResultData(result);
         setPhase('result');
@@ -930,6 +937,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         return;
       }
 
+      setBreach(!!data.breachRoute);
       // Load next floor data
       setFloor(data.currentFloor);
       setGimmick(data.gimmick ?? null);
@@ -955,6 +963,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       setFloorIntroGimmick(data.gimmick ?? null);
       setPhase('floor-intro');
     } catch (err) {
+      if (phase === 'shop') throw err;
       console.error('[RoguelikeRun] Next floor failed:', err);
       const result = await finalizeRun(id);
       setResultData(result);
@@ -984,17 +993,18 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   // ── Render: mission lobby (player sees this first, clicks START to begin) ──
   if (phase === 'lobby') {
     return (
-      <div className="flex flex-col items-center justify-center gap-6 p-8 font-mono min-h-[360px] anim-fade-in-up">
+      <div data-survival="" className="flex flex-col items-center justify-center gap-6 p-8 font-mono min-h-[360px] anim-fade-in-up">
         {/* Operation header */}
         <div className="text-center space-y-1">
           <p className="text-xs text-[var(--c-muted)] tracking-widest">DEADLOCK</p>
           <p className="text-lg font-bold tracking-wider" style={{ color: '#ff3333', textShadow: '0 0 8px rgba(255,51,51,0.3)' }}>
             ROGUELIKE SURVIVAL
           </p>
+          {office && <p>Identify suspicious mail to climb the tower. Spend intel on perks between floors and survive the boss.</p>}
         </div>
 
         {/* Tower visualization */}
-        <div className="flex flex-col items-center gap-1 w-40">
+        <div data-tower="" className="flex flex-col items-center gap-1 w-40">
           {Array.from({ length: ROGUELIKE_FLOORS }, (_, i) => ROGUELIKE_FLOORS - 1 - i).map((floorIdx) => (
             <div
               key={floorIdx}
@@ -1023,7 +1033,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
 
         {/* START button */}
         <button
-          onClick={() => setPhase('loading')}
+          data-launch="" onClick={() => setPhase('loading')}
           className="w-full max-w-xs py-4 term-border-bright font-bold tracking-widest text-sm active:scale-95 transition-all hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]"
           style={{ color: '#ff3333', borderColor: 'rgba(255,51,51,0.5)', textShadow: '0 0 6px rgba(255,51,51,0.3)' }}
         >
@@ -1158,6 +1168,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           >
             FLOOR {floor + 1} CLEARED
           </p>
+          {sweepResult && <p className="text-sm text-[var(--c-secondary)]">
+            {sweepResult === 'won' ? `CLEAN SWEEP · +${SWEEP_REWARD} INTEL` : 'CLEAN SWEEP · STAKE LOST'}
+          </p>}
           <p className="text-sm text-[var(--c-secondary)] tabular-nums">
             SCORE: {score.toLocaleString()}
           </p>
@@ -1171,6 +1184,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   if (phase === 'floor-intro') {
     return (
       <RoguelikeFloorIntro
+        breach={breach}
         floor={floor}
         gimmick={floorIntroGimmick}
         secondaryGimmick={secondaryGimmick}
@@ -1266,6 +1280,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           onSkip={handleWagerSkip}
         />
 
+        {toast && <p role="alert">{toast}</p>}
         {/* Abort during wager */}
         <button
           onClick={onBack}
@@ -1295,7 +1310,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const redFlashClass = wrongShake ? 'anim-red-flash' : '';
 
   return (
-    <div className={`flex flex-col gap-4 w-full max-w-md mx-auto p-4 font-mono anim-fade-in-up ${phase === 'floor' ? shakeClass : ''}`}>
+    <div className={`flex flex-col w-full ${currentCard.evidence ? 'max-w-2xl gap-2 p-2' : 'max-w-md gap-4 p-4'} mx-auto font-mono anim-fade-in-up ${phase === 'floor' ? shakeClass : ''}`}>
       {/* HUD */}
       <RoguelikeHUD
         floor={floor}
@@ -1324,6 +1339,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       {/* Card display */}
       {phase === 'floor' && (
         <>
+          {currentCard.evidence ? (
+            <Incident title={currentCard.subject} body={currentCard.body} breach={breach}
+              bonus={breach ? BREACH_BONUS : BOSS_BONUS} check={currentCard.evidence}
+              pick={evidence} choose={setEvidence} />
+          ) : (
           <RoguelikeCardDisplay
             card={currentCard}
             cardIndex={cardIndex}
@@ -1339,10 +1359,10 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
             timerProgress={timerActive && timerDurationMs > 0 ? timerProgress : null}
             timerColor={getTimerColor(timerProgress)}
             cardClassName={redFlashClass}
-          />
+          />)}
 
           {/* Answer buttons — phishing left, legit right (matches main game) */}
-          <div className="flex gap-3">
+          <div data-verdict="" className="flex gap-3">
             <button
               onClick={() => handleAnswer('phishing')}
               aria-label="Mark as phishing"

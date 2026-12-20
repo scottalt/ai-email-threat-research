@@ -1,6 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { rankInk } from './rankInk';
+
+import { OfficeFeed } from './Office';
+import { useContext, useState, useEffect, useRef } from 'react';
 import { ACHIEVEMENTS, RARITY_COLORS } from '@/lib/achievements';
 import { getRankFromPoints, H2H_RANKS, H2H_DAILY_RATED_CAP, H2H_DAILY_HALF_RATE_AFTER } from '@/lib/h2h';
 import { useSigint } from '@/lib/SigintContext';
@@ -14,6 +17,10 @@ interface Props {
 }
 
 export function H2HLobby({ profile, onSearch, onBack }: Props) {
+  const office = useContext(OfficeFeed);
+  const [standings, setStandings] = useState(false);
+  const [rankUnavailable, setRankUnavailable] = useState(false);
+  const [boardUnavailable, setBoardUnavailable] = useState(false);
   const { triggerSigint } = useSigint();
 
   // SIGINT: first time opening PvP (fire once per mount)
@@ -34,15 +41,17 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
 
   useEffect(() => {
     fetch('/api/h2h/stats').then(async (res) => {
-      if (res.ok) setH2HStats(await res.json());
-    }).catch(() => {});
+      if (!res.ok) throw new Error();
+      setH2HStats(await res.json());
+    }).catch(() => setRankUnavailable(true));
 
     fetch('/api/h2h/leaderboard').then(async (res) => {
-      if (res.ok) {
+      if (!res.ok) setBoardUnavailable(true);
+      else {
         const data = await res.json();
         setLeaderboard(data.leaderboard ?? []);
       }
-    }).catch(() => {});
+    }).catch(() => setBoardUnavailable(true));
   }, []);
 
   const featuredBadge = profile.featuredBadge
@@ -50,11 +59,11 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
     : null;
 
   return (
-    <div className="w-full max-w-md lg:max-w-lg mx-auto px-4 space-y-3">
+    <div data-duel="" className="w-full max-w-md lg:max-w-lg mx-auto px-4 space-y-3">
       {/* Player card */}
       <div className="term-border bg-[var(--c-bg)]">
         <div className="border-b border-[rgba(255,0,128,0.3)] px-4 py-3 flex items-center justify-between">
-          <h2 className="text-[#ff0080] text-sm font-mono tracking-widest font-bold">PvP_MODE</h2>
+          <h2 className="text-[#ff0080] text-sm font-mono tracking-widest font-bold">{office ? 'HEAD TO HEAD' : 'PvP_MODE'}</h2>
           <div className="flex items-center gap-2">
             <span className="text-[#ffaa00] text-[10px] font-mono tracking-widest border border-[#ffaa0050] px-1.5 py-0.5">BETA</span>
             <span className="text-[var(--c-muted)] text-xs font-mono tracking-widest">SEASON 0</span>
@@ -64,7 +73,7 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
         <div className="px-4 py-5 space-y-4">
           {/* Profile card */}
           <div className="border border-[color-mix(in_srgb,var(--c-primary)_25%,transparent)] p-4 text-center space-y-3">
-            <div className="text-[var(--c-muted)] text-xs font-mono tracking-widest">YOUR PROFILE</div>
+            {!office && <div className="text-[var(--c-muted)] text-xs font-mono tracking-widest">YOUR PROFILE</div>}
 
             {/* Callsign */}
             <div className="text-[var(--c-primary)] text-lg font-mono font-bold">
@@ -73,15 +82,15 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
 
             {/* Rank */}
             {h2hStats === null ? (
-              <div className="text-[var(--c-muted)] text-sm font-mono animate-pulse text-center">Loading rank...</div>
+              <div className="text-[var(--c-muted)] text-sm font-mono animate-pulse text-center">{rankUnavailable ? 'Rank unavailable' : 'Loading rank...'}</div>
             ) : (
               <div className="flex items-center justify-center gap-3 text-sm font-mono">
                 {(() => {
                   const rank = getRankFromPoints(h2hStats.rankPoints ?? 0);
                   return (
                     <>
-                      <span className="text-lg" style={{ color: rank.color }}>{rank.icon}</span>
-                      <span className="font-bold" style={{ color: rank.color }}>{rank.label}</span>
+                      <span className="text-lg" style={{ color: rankInk(rank.color) }}>{rank.icon}</span>
+                      <span className="font-bold" style={{ color: rankInk(rank.color) }}>{rank.label}</span>
                     </>
                   );
                 })()}
@@ -108,7 +117,7 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
             )}
 
             {/* W/L record */}
-            {h2hStats && (h2hStats.wins > 0 || h2hStats.losses > 0) && (
+            {!office && h2hStats && (h2hStats.wins > 0 || h2hStats.losses > 0) && (
               <div className="flex items-center justify-center gap-4 text-sm font-mono text-[var(--c-muted)]">
                 <span>{h2hStats.wins}W / {h2hStats.losses}L</span>
                 {h2hStats.winStreak >= 2 && (
@@ -168,10 +177,10 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
 
           {/* Search button */}
           <button
-            onClick={onSearch}
+            data-launch="" onClick={onSearch}
             className="w-full py-4 term-border border-2 border-[rgba(255,0,128,0.5)] text-[#ff0080] font-mono font-bold tracking-widest text-sm hover:bg-[rgba(255,0,128,0.06)] active:scale-95 transition-all"
           >
-            [ SEARCH FOR OPPONENT ]
+            {office ? 'SEARCH FOR OPPONENT' : '[ SEARCH FOR OPPONENT ]'}
           </button>
 
           {/* Back to home */}
@@ -179,16 +188,16 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
             onClick={onBack}
             className="w-full py-2 text-[var(--c-muted)] font-mono text-xs tracking-widest hover:text-[var(--c-secondary)] transition-colors"
           >
-            &lt; BACK
+            {office ? 'Back to terminal' : '< BACK'}
           </button>
         </div>
       </div>
 
       {/* H2H stats */}
       {h2hStats && (h2hStats.wins > 0 || h2hStats.losses > 0) && (
-        <div className="w-full term-border bg-[var(--c-bg)]">
+        <div data-record="" className="w-full term-border bg-[var(--c-bg)]">
           <div className="px-4 py-2 border-b border-[rgba(255,0,128,0.2)]">
-            <span className="text-[#ff0080] text-sm tracking-widest">MATCH_STATS</span>
+            <span className="text-[#ff0080] text-sm tracking-widest">{office ? 'MATCH RECORD' : 'MATCH_STATS'}</span>
           </div>
           <div className="px-4 py-3">
             {/* Record row */}
@@ -217,7 +226,7 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
                 Best: <span className="text-[var(--c-primary)] font-bold">{h2hStats.bestWinStreak}</span>
               </span>
               <span className="text-[var(--c-secondary)]">
-                Highest: <span style={{ color: getRankFromPoints(h2hStats.peakRankPoints ?? h2hStats.rankPoints).color }} className="font-bold">
+                Highest: <span style={{ color: rankInk(getRankFromPoints(h2hStats.peakRankPoints ?? h2hStats.rankPoints).color) }} className="font-bold">
                   {h2hStats.peakRankPoints ?? h2hStats.rankPoints} pts
                 </span>
               </span>
@@ -227,7 +236,11 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
       )}
 
       {/* Rank tiers — always visible, compact */}
-      <div className="w-full term-border bg-[var(--c-bg)]">
+      {office && <div data-board-switch="">
+        <button aria-pressed={!standings} onClick={() => setStandings(false)}>Rank tiers</button>
+        <button aria-pressed={standings} onClick={() => setStandings(true)}>Standings</button>
+      </div>}
+      <div data-board="" hidden={!!office && standings} className="w-full term-border bg-[var(--c-bg)]">
         <div className="px-4 py-2 border-b border-[color-mix(in_srgb,var(--c-primary)_15%,transparent)]">
           <span className="text-[var(--c-secondary)] text-sm tracking-widest">RANK_TIERS</span>
         </div>
@@ -243,7 +256,7 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
                   isCurrent ? 'border border-[color-mix(in_srgb,var(--c-primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--c-primary)_4%,transparent)]' : ''
                 }`}
               >
-                <span style={{ color: rank.color }}>
+                <span style={{ color: rankInk(rank.color) }}>
                   {rank.icon} <span className="font-bold">{rank.label}</span>
                   {isCurrent && <span className="text-[var(--c-primary)] text-xs ml-1">{'◀ YOU'}</span>}
                 </span>
@@ -263,14 +276,14 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
       </div>
 
       {/* PvP Leaderboard */}
-      <div className="w-full term-border bg-[var(--c-bg)]">
+      <div data-board="" hidden={!!office && !standings} className="w-full term-border bg-[var(--c-bg)]">
         <div className="px-4 py-2 border-b border-[rgba(255,0,128,0.2)]">
           <span className="text-[#ff0080] text-sm tracking-widest">PvP_LEADERBOARD</span>
         </div>
         <div className="px-3 py-2">
           {leaderboard.length === 0 ? (
             <div className="text-[var(--c-muted)] text-sm font-mono text-center py-3">
-              No ranked matches yet
+              {boardUnavailable ? 'Standings unavailable' : 'No ranked matches yet'}
             </div>
           ) : (
             <div className="space-y-0.5">
@@ -286,7 +299,7 @@ export function H2HLobby({ profile, onSearch, onBack }: Props) {
                       <span className="truncate"><RainbowName name={entry.displayName} nameEffect={(entry as Record<string, unknown>).nameEffect as string | undefined} themeColor={(entry as Record<string, unknown>).themeColor as string | undefined} fallbackColor="#3cc462" /></span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-2">
-                      <span style={{ color: entry.rankColor }} className="text-xs">
+                      <span style={{ color: rankInk(entry.rankColor) }} className="text-xs">
                         {rank.icon} {entry.rankLabel}
                       </span>
                       <span className="text-[var(--c-muted)] text-xs w-12 text-right">

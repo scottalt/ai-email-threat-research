@@ -1,0 +1,87 @@
+﻿#operator:not([hidden]){position:fixed;inset:0;z-index:40;pointer-events:none;font:14px jet,monospace;color:#f7db9f}
+#operator .walkHelp,.walkActions{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
+#operator .walkHelp{top:4%;background:#081715dc;padding:9px 15px;border-left:2px solid #ffbb5f}
+.walkActions{bottom:5%;pointer-events:auto}
+.walkActions button{font:inherit;background:#081715ec;border:1px solid #b6ab83;color:#ffe6af;border-radius:5px;padding:12px;min-height:44px}
+.walkActions #use-object{background:#a6f7c7;color:#122621}
+#operator .stick{display:none;pointer-events:auto;touch-action:none;position:absolute;bottom:8%;left:7%;width:106px;height:106px;border:1px solid #ffdda680;background:#07120e55;border-radius:50%;place-items:center}
+.stick i{width:41px;height:41px;border-radius:50%;background:#ffda99aa}
+body[data-walk] #desk-tools :is(.detail,#explore){display:none!important}
+body[data-walk] #pan-room{cursor:crosshair}
+#operator:has(#use-object:not([hidden])):after{content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;background:#fff9;border-radius:50%}
+@media(pointer:coarse),(max-width:850px){
+ #operator .stick{display:grid}
+ #operator .walkHelp{font-size:0}
+ #operator .walkHelp:after{content:'Left stick to move  /  Drag to look';font-size:13px}
+ #operator .walkActions{left:auto;right:5%;transform:none;bottom:7%;flex-direction:column}
+}
+
+@media(pointer:fine) and (min-width:851px){#operator #sit{position:fixed;right:22px;bottom:20px;opacity:.42}#operator #sit:hover,#operator #sit:focus{opacity:1}#operator .walkActions{transform:none;left:0;right:0;justify-content:center;pointer-events:none}#operator button{pointer-events:auto}}
+body[data-walk] #pan-room{cursor:none;outline:none}
+#operator .walkHelp{font:12px jet,monospace;letter-spacing:.04em;border:0;background:linear-gradient(90deg,transparent,#07100dd9 18% 82%,transparent);padding:12px 40px;color:#f6ebd2;text-shadow:0 1px 4px black}
+#operator .walkActions #use-object{background:#061514d9;color:#d7ffe9;border:1px solid #c0ffdc50;border-radius:3px;letter-spacing:.04em;padding:10px 18px}
+@media(pointer:fine) and (min-width:851px){body[data-walk] #sit{display:none}#operator .walkActions{bottom:15%}#operator .walkActions #use-object{pointer-events:none}}
+@media(pointer:coarse),(max-width:850px){#operator .walkHelp{font-size:0;padding:10px 15px}}
+
+body[data-walk] main #pan-room:not([hidden]){visibility:visible!important;pointer-events:auto!important;z-index:25;touch-action:none;cursor:none}
+body[data-walk] main canvas{cursor:none;touch-action:none}
+
+/* Leave the physical CRT and the in-world controls clear. Keep the accessible
+   alternate controls reachable by keyboard and retain touch fallbacks. */
+@media(pointer:fine) and (min-width:851px){
+ body:not(.flat) main .device.dock:not(:focus-visible),
+ body:not(.flat) #desk-tools #walk-office:not(:focus-visible),
+ body:not(.flat) #explore[aria-expanded=false]:not(:focus-visible){
+   opacity:0!important;pointer-events:none!important
+ }
+}
+body[data-walk] #operator button[hidden]{display:none!important}
+body:not(.flat) #desk-tools[data-tool=office] nav button:not(:first-child):not(:focus-visible){display:none}
+body:not(.flat) #desk-tools[data-tool=office] .detail:not([hidden]){
+ width:auto;min-width:0;max-width:96vw;grid-template-columns:auto auto;align-items:center;
+ background:#09110fd9;border:1px solid #b3a67747;bottom:4%;padding:4px
+}
+body:not(.flat) #desk-tools[data-tool=office] .detail button{border:0;background:transparent;color:#f7e6bf}
+body:not(.flat) #desk-tools[data-tool=office] .detail button:hover{background:#31453c}
+#operator[hidden]{display:none!important}
+
+#walk-page{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(410px,84vw);max-height:60dvh;overflow:auto;color:#32281a;padding:clamp(16px,4vw,36px);border:5px solid #4c3223;background:linear-gradient(95deg,#b69563,#e8d3ab 7%,#f7e8cc 94%,#ccb289);box-shadow:0 5px #ab9069,0 20px 70px #0009;font:clamp(15px,2.4dvh,22px)/1.45 Georgia,serif}
+#walk-page small{font:12px jet,monospace;text-transform:uppercase;letter-spacing:.13em;color:#804e32}
+#walk-page h2{font:bold 1.32em Georgia,serif;margin:14px 0;border-top:1px solid #86664488;padding-top:10px}
+#walk-page p{white-space:pre-line;color:inherit;text-shadow:none;margin:0}
+body[data-walk] #desk-line:not(:empty){font:13px/1.45 jet,monospace;color:#ecdda9;white-space:normal;top:10%;max-width:min(88vw,640px)}
+
+#incoming-radio{
+ position:fixed;z-index:48;pointer-events:none;left:50%;top:12%;transform:translateX(-50%);
+ width:min(490px,88vw);box-sizing:border-box;padding:14px 18px;
+ font:14px/1.55 jet,monospace;color:#f3ebd2;background:linear-gradient(115deg,#071915f5,#071310e8);
+ border:1px solid #a0ffc330;border-left:3px solid #89eeb8;box-shadow:0 8px 35px #0005
+}
+#incoming-radio b{font:12px jet,monospace;color:#94ffc7;letter-spacing:.13em}
+#incoming-radio b:before{content:'';display:inline-block;vertical-align:middle;width:25px;height:13px;margin-right:10px;background:repeating-linear-gradient(90deg,#ffc171 0 3px,transparent 3px 5px);clip-path:polygon(0 70%,20% 70%,20% 38%,40% 38%,40% 0,60% 0,60% 30%,80% 30%,80% 55%,100% 55%,100% 100%,0 100%)}
+#incoming-radio[data-pulse] b:before{transform:scaleY(.6)}
+#incoming-radio div{min-height:3.1em;margin:.4em 0}
+#incoming-radio small{display:block;font:12px/1.5 jet,monospace;color:#ffd48e}
+body[data-paused] #incoming-radio{display:none}
+@media(max-width:540px){#incoming-radio{font-size:13px;top:11%;padding:10px 12px}}
+@media(max-height:530px){#incoming-radio{top:14%;padding:5px 12px;font-size:12px}}
+
+@media(max-width:540px){body:has(#incoming-radio):not([data-walk]) #explore{display:none}}
+
+/* Keep the crosshair and objective off the paper. The reading view uses
+   the original print texture at display resolution, independent of WebGL. */
+body[data-walk]:has(#operator[data-reading]) #field-goal,
+#operator[data-reading] .walkHelp,#operator[data-reading]:after {display:none!important}
+#operator #detail-sheet:not([hidden]){position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;padding:3vh 3vw max(15vh,92px);object-fit:contain;background:#060e0e}
+#operator[data-reading] .walkActions{z-index:2;bottom:max(3%,env(safe-area-inset-bottom))}
+#operator[data-reading] #read-detail{pointer-events:auto;border-color:#b5d0bf80;color:#d0ecdb;background:#0a211cee}
+body:has(#detail-sheet:not([hidden])) :is(#case-save,#incoming-radio,#operator .stick){visibility:hidden}
+@media(pointer:coarse),(max-width:850px){
+ #operator[data-reading] .walkActions{flex-direction:row;justify-content:center;left:0;right:0;gap:6px}
+ #operator[data-reading] .walkActions button,#operator[data-reading] .walkActions #use-object{font-size:12px;padding:8px}
+ #operator[data-reading] .stick{bottom:12%;width:74px;height:74px}
+ #operator[data-reading] .stick i{width:28px;height:28px}
+}
+
+body:has(#operator[data-reading]) #case-save{top:max(8px,env(safe-area-inset-top));bottom:auto}
+#operator[data-reading] #read-detail[aria-pressed=true]{background:#10342d;color:#d4ffe8}

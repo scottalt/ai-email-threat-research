@@ -6,14 +6,13 @@ import { redis } from '@/lib/redis';
 import {
   type RoguelikeRunState,
   ROGUELIKE_FLOORS,
-  ROGUELIKE_CARDS_PER_FLOOR,
   ROGUELIKE_DEFAULT_LIVES,
   ROGUELIKE_MAX_LIVES,
   ROGUELIKE_SESSION_TTL,
 } from '@/lib/roguelike';
 import { generateOperationName } from '@/lib/roguelike-operations';
 import { assignGimmicks } from '@/lib/roguelike-gimmicks';
-import { selectFloorCards } from '@/lib/roguelike-cards';
+import { buildHand, evidenceFor } from '@/lib/roguelike-incidents';
 import { hasUpgrade } from '@/lib/roguelike-upgrades';
 import type { UpgradeId } from '@/lib/roguelike-upgrades';
 import type { Card } from '@/lib/types';
@@ -150,11 +149,8 @@ export async function POST() {
     }));
 
     // ── Select floor 0 cards ──
-    const floor0Assignments = selectFloorCards(cards, 0, [], ROGUELIKE_CARDS_PER_FLOOR);
-    const floor0CardIds = floor0Assignments.map((a) => a.cardId);
-    const floor0Cards = floor0CardIds
-      .map((id) => cards.find((c) => c.id === id))
-      .filter((c): c is Card => c !== undefined);
+    const { cards: floor0Cards, assignments: floor0Assignments } = buildHand(cards, 0, []);
+    const floor0CardIds = floor0Cards.map(c => c.id);
 
     // ── Apply permanent upgrade effects ──
     let startLives = ROGUELIKE_DEFAULT_LIVES;
@@ -258,6 +254,7 @@ export async function POST() {
       from: c.from,
       subject: c.subject,
       body: c.body,
+      evidence: evidenceFor(c),
     }));
 
     return NextResponse.json({
