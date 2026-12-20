@@ -85,8 +85,8 @@ export function nightShift({back,right,left,coat,texture,mat,mesh,group,box,rod,
   box(pivot,material,0,length*.42,0,width,length*1.16,.018,.008)
   return pivot
  }
- hand(3.2*Math.PI/6,.71,.081,.354,dark)
- hand(12*Math.PI/30,1.04,.054,.38,dark)
+ const hour=hand(3.2*Math.PI/6,.71,.081,.354,dark)
+ const minute=hand(12*Math.PI/30,1.04,.054,.38,dark)
  const second=hand(0,1.11,.019,.407,mat(0xe34222,{emissive:0x6f1304}))
  rod(clock,brass,0,0,.438,.067,.062).rotation.x=Math.PI/2
 
@@ -135,8 +135,27 @@ export function nightShift({back,right,left,coat,texture,mat,mesh,group,box,rod,
   stock(c,1200)
  })
  mesh(new CircleGeometry(.128,48),ink(insignia,.7),0,0,.025,badge)
- return time=>{
+ let last=-1
+ return (time,closed)=>{
   const phase=time%1
+  if(closed){
+   // Sync with the receiver once the relay is restored.
+   const stamp=Math.floor(Date.now()/1000)
+   if(stamp===last)return false
+   const now=new Date(stamp*1000)
+   const minutes=now.getMinutes()+now.getSeconds()/60
+   hour.rotation.z=-(now.getHours()+minutes/60)*Math.PI/6
+   minute.rotation.z=-minutes*Math.PI/30
+   second.rotation.z=-now.getSeconds()*Math.PI/30
+   const tick=stamp===last+1
+   last=stamp
+   return tick
+  }
+  if(last!==-1){
+   last=-1
+   hour.rotation.z=-3.2*Math.PI/6
+   minute.rotation.z=-12*Math.PI/30
+  }
   second.rotation.z=-Math.PI*1.47-Math.sin(phase*23)*Math.exp(-phase*8)*.083
  }
 }

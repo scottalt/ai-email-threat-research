@@ -35,6 +35,19 @@ export function atmosphere({scene,cup,texture,mesh,desk}){
   }
  })
  mesh(new T.PlaneGeometry(12,1.35),new T.MeshBasicMaterial({map:wear,transparent:true,depthWrite:false}),0,desk+.006,4.18).rotation.x=-Math.PI/2
+ // A second, older coffee ring, rubbed away where the keyboard slides.
+ const stains=texture(512,512,c=>{
+  for(let i=0;i<2800;i++){
+   const a=i*2.39996,r=176+Math.sin(i*25)*6+Math.cos(7*a)*3
+   if(Math.sin(a)>.82||Math.sin(a*4+i)>.75)continue
+   c.fillStyle=i%4?'#48190438':'#ab58272a'
+   c.fillRect(255+r*Math.sin(a),256+r*Math.cos(a),3+i%4,2)
+  }
+  for(const [x,y,r] of [[410,95,12],[387,82,4],[178,457,7],[202,463,3]]){
+   c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#42160058';c.fill()
+  }
+ })
+ mesh(new T.PlaneGeometry(1.41,1.41),new T.MeshBasicMaterial({map:stains,transparent:true,depthWrite:false}),-3.45,desk+.009,3.68).rotation.x=-Math.PI/2
  return (t,lit,eco,angle)=>{
   dust.visible=lit&&!eco
   if(dust.visible){
@@ -44,6 +57,7 @@ export function atmosphere({scene,cup,texture,mesh,desk}){
     coords[i*3+1]=.56-h*2.7
     coords[i*3+2]=1.3+.7*Math.cos(i*37+t*.31)
    }
+   dust.material.opacity=.61+.09*Math.sin(t*.73)
    motes.attributes.position.needsUpdate=true
   }
   steam.material.uniforms.clock.value=t

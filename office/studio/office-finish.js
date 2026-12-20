@@ -78,24 +78,36 @@ export function finishes({
     nickel = metallic(0xcac2ac, 0.67, 0.64),
     ebonite = metallic(0x343b3f, 0.11, 0.91)
   const enamel = metallic(0xffedc6, 0.03, 0.92)
-  const cloth = texture(768, 768, (c) => {
-    c.fillStyle = '#777c79'
-    c.fillRect(0, 0, 768, 768)
-    grain(c, 85)
-    for (let i = 0; i < 768; i++) {
-      c.fillStyle = i % 3 ? '#d1cbaf1c' : '#11182144'
-      c.fillRect(i, 0, 1, 768)
-      if (i % 96 === 0) {
-        c.fillStyle = '#1618144d'
-        c.fillRect(i, 0, 1, 768)
-        c.fillRect(0, i, 768, 1)
-      }
+  // Alternating twill direction gives the wool a narrow herringbone weave.
+  const woolMap=texture(384,384,c=>{
+    const data=c.createImageData(384,384)
+    let state=79831
+    for(let y=0;y<384;y++)for(let x=0;x<384;x++){
+      const i=(y*384+x)*4
+      const bias=(Math.floor(x/24)%2?1:-1)
+      const thread=Math.cos((x+bias*y)*Math.PI/4)
+      state=Math.imul(state,16807)>>>0
+      const tone=151+thread*17+Math.sin(x*Math.PI/3)*8+36*(state/4294967296-.5)
+      data.data[i]=tone+4;data.data[i+1]=tone+2
+      data.data[i+2]=tone;data.data[i+3]=255
+    }
+    c.putImageData(data,0,0)
+  })
+  woolMap.wrapS=woolMap.wrapT=T.RepeatWrapping
+  woolMap.repeat.set(3,3);woolMap.anisotropy=4
+  // Contact darkening behind the ceiling trim, corners and wainscot.
+  const wallShade=texture(768,384,c=>{
+    const g=c.createLinearGradient(0,0,0,384)
+    for(const [at,tint] of [[0,'#323232'],[.055,'#aaa'],[.17,'#fafafa'],[.49,'#fff'],[.61,'#eee'],[.67,'#676767'],[1,'#444']])g.addColorStop(at,tint)
+    c.fillStyle=g;c.fillRect(0,0,768,384)
+    for(const x of [10,758])falloff(c,x,142,86,430,'#150e0ac9')
+    for(let i=0;i<180;i++){
+      const x=random()*768,y=random()*250
+      falloff(c,x,y,9+random()*45,16+random()*66,'#3024150b')
+      if(i%4===0)falloff(c,x,23,1+random()*3,random()*80,'#18130b1a')
     }
   })
-  cloth.wrapS=cloth.wrapT=T.RepeatWrapping
-  cloth.repeat.set(3,3)
-  cloth.anisotropy=8
-  // A single light map keeps the contact shadows stable as the camera moves.
+  wallShade.colorSpace=T.NoColorSpace
   const carpetShade=texture(1024,1024,c=>{
     c.fillStyle='#fff';c.fillRect(0,0,1024,1024)
     const u=1024/24
@@ -107,6 +119,15 @@ export function finishes({
       [5.6,16,5.8,4.8,'#1b1008f5'],[0,18,16,1.8,'#261407d9'],
       [-8,.5,1.6,7,'#0c0802ed'],[8,.5,1.6,7,'#0c0802ed']
     ])falloff(c,x,z,w,d,tint)
+    // Faded arcs in the pile where the five casters repeatedly turn.
+    c.translate(2.6,7.65)
+    for(let i=0;i<110;i++){
+      const a=random()*Math.PI*2
+      c.beginPath()
+      c.arc((random()-.5)*.54,(random()-.5)*.42,1.19+random()*.63,a,a+.12+random()*.94)
+      c.lineWidth=.012+random()*.055
+      c.strokeStyle=i%4?'#573e2b19':'#2d201926';c.stroke()
+    }
     c.restore()
   })
   const tile = texture(512, 512, (c) => {
@@ -226,6 +247,7 @@ export function finishes({
   }
   return {
     grain,
+    wallShade, woolMap,
     patch,
     frost,
     dressDoor,
@@ -233,7 +255,7 @@ export function finishes({
     nickel,
     ebonite,
     enamel,
-    cloth, carpetShade,
+    carpetShade,
     ceiling,
     random,
   }

@@ -84,7 +84,7 @@ document.body.addEventListener('studio-thunder',event=>{
 })
 document.body.addEventListener('office-sfx',({detail})=>{
  if(!s.ambient||document.hidden)return
- syncSound()
+ if(detail!=='tick')syncSound()
  roomSound?.equipment(detail)
 })
 let aside=0
@@ -118,7 +118,7 @@ function syncSound(){
   if(s.ambient&&!document.hidden){
    audio??=new AudioContext()
    if(audio.state!=='running')audio.resume().catch(()=>{})
-   roomSound??=ambience(audio)
+   roomSound??=ambience(audio,()=>scene?.traffic())
    roomSound.blinds(windowOpen);roomSound.look(look)
   }
   roomSound?.(s.ambient&&!document.hidden)
@@ -151,14 +151,16 @@ function deskLine(msg){
  const line=document.getElementById('desk-line')
  if(!line)return
  line.textContent='SIGINT / '+msg
- clearTimeout(lineTimer);lineTimer=setTimeout(()=>line.textContent='',4200)
+ clearTimeout(lineTimer);lineTimer=setTimeout(()=>line.textContent='',Math.max(4200,msg.length*75+1800))
 }
 document.body.addEventListener('desk-story',e=>{
  const {id,msg}=e.detail
  if(page!=='Title'&&!document.body.dataset.walk)return
  const text=notice(id,msg)
  deskLine(text)
- if(crt.on&&s.voice)speak(text,null,id==='cup'||id==='disk'?'wry':id.startsWith('relay')||id==='recorder'?'quiet':'plain')
+ if(document.body.hasAttribute('data-walk')){
+  if(s.voice)speak(text,document.getElementById('desk-line'),id==='relay-clock'?'bright':id==='wire'||id.startsWith('relay')||id==='recorder'?'quiet':'wry')
+ }else if(crt.on&&s.voice)speak(text,null,id==='cup'||id==='disk'?'wry':id.startsWith('relay')||id==='recorder'?'quiet':'plain')
 })
 document.body.addEventListener('desk-click',()=>clickFx('dial'))
 document.body.addEventListener('footstep',()=>{
@@ -318,7 +320,7 @@ function speak(line,radio=null,mood='plain'){
  target.setAttribute('aria-label','SIGINT: '+line)
  const caption=document.querySelector('#caption')
  const show=text=>{
-  target.textContent=text
+  target.textContent=target.id==='desk-line'?'SIGINT / '+text:text
   if(!radio&&page==='Title')caption.textContent='SIGINT  /  '+text
  }
  show('')

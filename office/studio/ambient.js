@@ -24,7 +24,7 @@ export function prepareRain(){
  bed=buffer
  return bed
 }
-export function ambience(ctx) {
+export function ambience(ctx,onTraffic) {
  const buffer=prepareRain()
  const rain=ctx.createBufferSource(),volume=ctx.createGain()
  rain.buffer=buffer;rain.loop=true
@@ -55,6 +55,7 @@ export function ambience(ctx) {
  }
  function passBy(){
   if(!active)return
+  onTraffic?.()
   const now=ctx.currentTime,pan=ctx.createStereoPanner(),level=ctx.createGain()
   const source=ctx.createBufferSource(),air=ctx.createBiquadFilter()
   source.buffer=buffer;air.frequency.value=510;air.Q.value=.4
@@ -113,6 +114,13 @@ export function ambience(ctx) {
  }
  toggle.equipment=kind=>{
   if(!active)return
+  if(kind==='tick'){
+   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain()
+   o.frequency.setValueAtTime(1260,t);o.frequency.exponentialRampToValueAtTime(430,t+.018)
+   g.gain.setValueAtTime(.048,t);g.gain.exponentialRampToValueAtTime(.0001,t+.036)
+   o.connect(g).connect(volume);o.start(t);o.stop(t+.04)
+   return
+  }
   const ring=kind==='ring',fax=kind==='fax'
   const pan=ctx.createStereoPanner()
   pan.pan.value=ring?-.62:0;pan.connect(volume)

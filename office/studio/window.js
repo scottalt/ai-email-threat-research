@@ -47,6 +47,10 @@ export function wetWindow({mesh,city}){
     float wetness=.78+.22*sin(time*.029);
     vec2 edge=min(pane,1.-pane);
     float mist=exp(-17.*min(edge.x,edge.y))*(.19+.16*hash(floor(p*650.)))*(1.-tail);
+    float cold=min(edge.x,min(edge.y,abs(fract((pane.x+.085)*3.)-.005)*.36));
+    float fog=(1.-smoothstep(.0,.078,cold+.009*sin(p.y*85.+sin(p.x*74.))))*(1.-max(drop,tail));
+    mist+=fog*(.06+.04*hash(floor(p*440.)));
+    refracted=mix(refracted,vec3(.16,.22,.26),fog*.38);
     gl_FragColor=vec4(refracted*.85+vec3(.19,.44,.68)*smoothstep(.0,.12,glint),mist+wetness*(.022+abs(lens.z)*.65+glint+drop*.26));
     #include <colorspace_fragment>
   }`

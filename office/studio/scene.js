@@ -359,6 +359,20 @@ export function createScene(canvas,screen,root=document.body){
  })
  const bands=mesh(new T.PlaneGeometry(7,5),new T.MeshBasicMaterial({map:bars,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}),3,desk+.008,1.8)
  bands.rotation.x=-pi/2
+ // The street beam crosses the wood through the window mullions. Reuse
+ // the sky light for the corresponding highlights on metal and glass.
+ const cast=texture(512,256,c=>{
+  c.filter='blur(9px)'
+  const fade=c.createRadialGradient(256,128,1,256,128,124)
+  fade.addColorStop(0,'#ffe4b8');fade.addColorStop(1,'#fcb87600')
+  c.translate(256,128);c.scale(2,1);c.translate(-256,-128)
+  c.fillStyle=fade
+  for(const x of [128,215,302])c.fillRect(x,0,76,256)
+ })
+ const passing=mesh(new T.PlaneGeometry(8,5.5),new T.MeshBasicMaterial({map:cast,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,desk+.015,1.78)
+ passing.rotation.set(-Math.PI/2,.0,-.44)
+ passing.visible=false
+ let passStart=-Infinity
  const air=atmosphere({scene,cup,texture,mesh,desk})
  const disk=diskettes({put,mesh,mat,texture,desk,box,black,finish,shadow})
  shadow(0,2.61,5.9,2.1)
@@ -468,14 +482,21 @@ export function createScene(canvas,screen,root=document.body){
  }
  // Soft blue skylight through wet glass, with slow cloud-driven variation.
  function outside(time){
-  if(view!=='intro')signal(powered||expression!=='plain',pulseNow,voice,time,expression)
+  if(view!=='intro')signal(powered||root.hasAttribute('data-walk')||expression!=='plain',pulseNow,voice,time,expression)
   air(time,lit,qualityMode==="Eco",lamp.rotation.z)
   if(view==='title'&&time>0){
    camera.position.y=-.23+.005*Math.sin(time*1.35)
    camera.rotation.x=-.00032*Math.sin(time*1.35)
   }
   const drift=.045*Math.sin(.127*time)+.029*Math.sin(.237*time)
-  skyFill.intensity=12+28*opening*(1+drift)
+  const u=(time-passStart)/6
+  const crossing=u>0&&u<1&&!still()&&root.hasAttribute('data-walk')&&qualityMode!=='Eco'
+  const beam=crossing?Math.sin(Math.PI*u)**2*(.14+.86*opening):0
+  passing.visible=beam>.001
+  passing.material.opacity=beam*.25
+  if(crossing)passing.position.x=-7+15*u
+  skyFill.position.x=3.6+(crossing?(u-.5)*9*beam:0)
+  skyFill.intensity=12+28*opening*(1+drift)+beam*24
   const strike=weatherClock(time,!still()&&!document.hidden&&view!=='intro')
   const light=strike.light*(.055+.945*opening)
   if(light>.26&&lightning.intensity<.16&&!still()){
@@ -727,6 +748,7 @@ export function createScene(canvas,screen,root=document.body){
  }
  let display
  return {
+  traffic(){if(!document.hidden&&!still())passStart=performance.now()*.001},
   preloadOffice,
   async prepareDisplay(){
    const surface=document.createElement('canvas')
@@ -802,7 +824,7 @@ export function createScene(canvas,screen,root=document.body){
  },speak(pulse,mood='plain'){
   expression=mood
   pulseNow=pulse
-  signal(powered||mood!=='plain',pulse,voice,still()?0:performance.now()*.001,mood)
+  signal(powered||root.hasAttribute('data-walk')||mood!=='plain',pulse,voice,still()?0:performance.now()*.001,mood)
   if(still()&&!root.classList.contains("flat"))paintRoom()
  },setHardware(on,value){
   if(powered===on&&level===value)return

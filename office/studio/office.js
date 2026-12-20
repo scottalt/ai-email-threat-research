@@ -11,7 +11,7 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   PointLight,
-  TorusGeometry,
+  TorusGeometry, SphereGeometry,
   CylinderGeometry,
   MathUtils,
   Sprite,
@@ -73,7 +73,7 @@ export function* buildOffice({
       nickel: N,
       ebonite: P,
       enamel: F,
-      cloth: I, carpetShade,
+      wallShade, woolMap, carpetShade,
       ceiling: L,
     } = finishes({
       texture: texture,
@@ -85,7 +85,7 @@ export function* buildOffice({
       rod: E,
       annex: C,
     }),
-    R = mat(0xa6abb0, { ...finish.plaster,roughness:.96 }),
+    R = mat(0xa6abb0, { ...finish.plaster,aoMap:wallShade,normalScale:new Vector2(.91,.91),roughness:.96 }),
     z = mat(0xe5b388, { ...finish.wood }),
     ee = F,
     B = mat(0xb69864),
@@ -229,6 +229,18 @@ export function* buildOffice({
   }
   E(C,M,0,6.8,8,.41,.2)
   E(C,brass,0,6.69,8,.23,.072)
+  const penumbra=texture(384,384,c=>{
+    c.translate(192,192);c.filter='blur(11px)';c.fillStyle='#130f12'
+    for(let i=0;i<4;i++){
+      c.fillRect(14,-13,143,26)
+      c.rotate(Math.PI/2)
+    }
+    c.beginPath();c.arc(0,0,25,0,7);c.fill()
+  })
+  const fanShade=mesh(new PlaneGeometry(9,9),new MeshBasicMaterial({
+    map:penumbra,transparent:true,opacity:.124,depthWrite:false
+  }),0,-6.996,8,C)
+  fanShade.rotation.x=-Math.PI/2
   let oe = w(0, 5.37, 8)
   ;(E(oe, black, 0, 0.8, 0, 0.085, 1.62), E(oe, brass, 0, 0, 0, 0.52, 0.52))
   for (let e = 0; e < 4; e++)
@@ -264,7 +276,7 @@ export function* buildOffice({
   }
   overhead(0xffcf91,186,-5.88,8.1,-1,-4.7,5.4,1.06)
   overhead(0xa3dfff,135,5.8,7.8,8.46,-1.65,11.3,.99)
-  put(new PointLight(0xffac64,12,9),0,-3.5,16.95,C)
+  put(new PointLight(0xffc78e,11,9),-1.25,-2.9,15.88,C)
   put(new PointLight(0x8bcfea,16,10),4.8,1.7,10.8,C)
   let se = w(-2, 1.1, 0.24, 0, re)
   ;(T(se, z, 0, 0, 0, 8, 4.5, 0.25, 0.06),
@@ -318,7 +330,7 @@ export function* buildOffice({
   yield
   let le = w(0, -1.42, 0.28, 0, ae)
   ;(T(le, black, 0, 0, 0, 5.9, 11.23, 0.38),
-    T(le, z, 0, 0, 0.2, 5.46, 10.95, 0.18),
+    T(le, mat(0xd5b697,{...finish.wood,roughnessMap:null,roughness:.74,normalScale:new Vector2(.25,.25)}), 0, 0, 0.2, 5.46, 10.95, 0.18),
     j(le, ae),
     T(le, new MeshBasicMaterial({ map: A }), 0, 1.84, 0.31, 4.62, 5.36, 0.08))
   let ue = mesh(
@@ -354,16 +366,21 @@ export function* buildOffice({
     E(W, z, e * 0.53, 7.1, 0, 0.084, 1.9).rotation.z = -e * 1.1
   // Wool overcoat draped from the left peg. Vary the width and the
   // depth independently through the shoulders, waist, and flared hem.
-  const wool=mat(0x8897a0,{...finish.cloth,map:I,roughness:.98,side:2})
+  const fine=innerWidth>=800&&(navigator.deviceMemory||8)>=4
+  const fabric={...finish.cloth,map:woolMap,roughness:.96,side:2,normalScale:new Vector2(.74,.74)}
+  const wool=fine?new MeshPhysicalMaterial({...fabric,color:0x73828d,sheen:.28,sheenColor:0x90a0a4,sheenRoughness:.81}):mat(0x73828d,fabric)
   const binding=mat(0x293135,{...finish.cloth,roughness:.92})
   const coat=w(.69,4.72,0,.34,W)
-  const drape=new CylinderGeometry(1,1,4.78,112,54,true)
+  const drape=new CylinderGeometry(1,1,4.78,fine?160:112,fine?86:54,true)
   const pos=drape.attributes.position
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),a=Math.atan2(z,x)
     const collar=MathUtils.smoothstep(y,1.96,2.39)
     const shoulders=Math.exp(-((y-1.79)**2)/.37)
-    const folds=.055*Math.sin(12*a+y*.41)+.034*Math.sin(7*a-y*.93)
+    const gather=Math.exp(-((y-1.58)**2)/.19)
+    const pull=Math.sin(8*a-y*2.1)*.22
+    const folds=.053*Math.sin(12*a+y*.41+pull)+.036*Math.sin(7*a-y*.93)
+      +.014*Math.sin(23*a+y*.65)+gather*.022*Math.sin(y*19+7*a)
     const width=.77+.21*shoulders+.21*Math.max(0,-y/2.39)-.51*collar+folds
     pos.setXYZ(i,x*width,y+.042*Math.sin(5*a+y),z*(.403+folds+.1*shoulders-.14*collar))
   }
@@ -385,14 +402,16 @@ export function* buildOffice({
     mesh(geo,material,0,0,0,coat)
   }
   for(const side of [-1,1]){
-    const arm=new CylinderGeometry(.285,.195,3.16,44,32)
+    const arm=new CylinderGeometry(.285,.195,3.16,fine?64:44,fine?68:32)
     const v=arm.attributes.position
     for(let i=0;i<v.count;i++){
-      const y=v.getY(i),f=1+.046*Math.sin(15*y+v.getX(i)*6)
+      const y=v.getY(i),x=v.getX(i),z=v.getZ(i)
+      const elbow=Math.exp(-((y+.23)**2)/.25)
+      const f=1+(.027+.084*elbow)*Math.sin(17*y+x*9+side*z*4)+.047*Math.sin(7*Math.atan2(x,z)+y*2)
       v.setXYZ(i,v.getX(i)*f+side*(.98-.075*y),y+.25,v.getZ(i)*f+.15+.075*Math.cos(y*2))
     }
     arm.computeVertexNormals();mesh(arm,wool,0,0,0,coat)
-    T(coat,wool,side*.745,1.8,.012,.825,.55,.67,.264).rotation.z=-side*.32
+    mesh(new SphereGeometry(1,fine?40:24,20),wool,side*.745,1.76,.012,coat).scale.set(.424,.321,.339)
     E(coat,binding,side*1.085,-1.205,.094,.213,.162).rotation.z=side*.07
     lapel([[.02,.82],[.12,1.38],[.35,2.19],[.68,1.84],[.47,1.82],[.64,1.7]],side,binding,.56)
     lapel([[.17,2.38],[.39,2.28],[.676,1.925],[.28,1.82]],side,wool,.627)
@@ -1069,9 +1088,11 @@ export function* buildOffice({
     dn,
     fn = 0,
     pn,
-    mn,
+    nextEvent=Infinity,
+    lastEvent=-1,
+    crossing=-Infinity,
+    heardClock=false,
     hn = 0,
-    gn = 0,
     _n = 0,
     er = 1,
     tr = !1,
@@ -1550,24 +1571,35 @@ export function* buildOffice({
             bank.instanceColor.needsUpdate=true
           })
         }
-        let s = (n + 5) % 39
-        if (
-          ((ue.visible = s > 9 && s < 12),
-          (ue.position.x = (s - 10.5) * 0.79),
-          gn < 22 &&
-            s >= 22 &&
-            sn !== `Phone` &&
-            cn < 0 &&
-            ((st.position.y = 1.47),
-            send(`office-sfx`, `fax`),
-            sr(7, `A fax. Check the phone table.`)),
-          ue.visible &&
-            gn <= 9 &&
-            sn === `Door` &&
-            sr(9, `Wait. Did you see that too?`),
-          (gn = s),
-          Q >= 0 && !still())
-        ) {
+        const walking=root.hasAttribute('data-walk')
+        const idle=walking&&!document.hidden&&!still()&&!root.hasAttribute('data-paused')&&
+          (!window.terminal||window.terminal.latest?.[0]?.phase==='start')
+        fanShade.rotation.z=oe.rotation.y
+        st.rotation.x=-.28+(printing?0:.009*Math.sin(n*2.7)*Math.sin(n*.93))
+        if(n>=nextEvent){
+          const free=idle&&!nr&&!tr&&!ir&&!printing&&!paperSide&&cn<0&&
+            !root.querySelector('dialog[open],#operator[data-reading],#incoming-radio,#desk-line:not(:empty),#pocket:not([hidden])')
+          nextEvent=n+(free?73+Math.random()*64:12)
+          if(free&&relay.closed){
+            if(!heardClock)react('relay-clock','Listen. That clock was stuck at 03:12 for weeks. Now it agrees with me.')
+            heardClock=true
+          }else if(free){
+            lastEvent=(lastEvent+1+Math.floor(Math.random()*3))%4
+            if(lastEvent===0)crossing=n
+            if(lastEvent===1){
+              printing=true;feed=0;send('office-sfx','fax')
+              react('wire','Another copy. Same timestamp. Check the fax by the phone.')
+            }
+            if(lastEvent===2){
+              send('office-sfx','ring')
+              react('wire',relay.both?'Let it ring. Call Operations yourself on 06.':'One ring. M used to do that so I knew she got home.')
+            }
+            if(lastEvent===3)react('wire',relay.both?'I keep thinking about the address on that scrap.':'She always left the lamp on for whoever came in next.')
+          }
+        }
+        ue.visible=idle&&!relay.closed&&n-crossing<3&&n>=crossing
+        if(ue.visible)ue.position.x=(n-crossing-1.5)*.79
+        if(Q>=0&&!still()){
           let t = Math.min(1, (e - Q) / 790)
           ;(q.position.set(
             -1 - t * 2.24,
@@ -1576,10 +1608,9 @@ export function* buildOffice({
           ),
             (q.rotation.x = t * 10))
         }
-        const walking=root.hasAttribute("data-walk")
         if(chair.visible!==walking)renderer.shadowMap.needsUpdate=true
         chair.visible=walking
-        clock(n)
+        if(clock(n,relay.closed)&&idle)send('office-sfx','tick')
         walker.camera(Z)
         if(walking)interact.frame()
         return Z
@@ -1599,20 +1630,13 @@ export function* buildOffice({
           (ht.material = powered()?(ht.userData.liveMaterial??X):glass),
           powered() && !ht.userData.liveMaterial && en(),
           pr(`Desk`),
-          (mn = setTimeout(() => {
-            !on ||
-              document.hidden ||
-              nr ||
-              still() ||
-              cn >= 0 ||
-              (send(`office-sfx`, `ring`), sr(10, `I would not answer that.`))
-          }, 28e3)))
+          (crossing=-Infinity),
+          (nextEvent=relay.closed?12:35+Math.random()*27))
       },
       close() {
         walker.stop()
         renderer.shadowMap.needsUpdate=true
-        ;(clearTimeout(mn),
-          (on = C.visible = !1),
+        ;((on = C.visible = !1),
           (or.hidden = !0),
           (ht.material = powered()?(ht.userData.liveMaterial??glass):glass),
           (group.rotation.x = 0),
@@ -1622,8 +1646,7 @@ export function* buildOffice({
       dispose() {
         walker?.dispose()
         roomKeys.forEach(l=>l.shadow.dispose())
-        ;(clearTimeout(mn),
-          or.remove(),
+        ;(or.remove(),
           _t?.dispose(),
           mt.dispose(),
           X.dispose(),

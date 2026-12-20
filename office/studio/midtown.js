@@ -112,6 +112,15 @@ export function midtown(mesh,city){
      float lane=mod(px.x+seconds*11.,117.)-58.;
      col+=vec3(.65,.32,.105)*exp(-road*road-.43*car*car);
      col+=vec3(.86,.88,.73)*exp(-.56*lane*lane)*(exp(-pow(abs(road-3.),2.))+.18*exp(-road*.23));
+     // A lit commuter train slides along the distant elevated line.
+     float train=mod(seconds*32.+360.,2840.)-260.;
+     float carriage=px.x-train;
+     if(carriage>0.&&carriage<167.&&px.x>460.&&px.x<1400.){
+      float rail=px.y-336.-.008*(px.x-910.);
+      float windowLight=1.-smoothstep(1.1,2.1,abs(mod(carriage,6.)-3.));
+      float gap=smoothstep(0.,2.,mod(carriage,28.));
+      col+=vec3(.49,.31,.15)*exp(-rail*rail*.64)*gap*windowLight;
+     }
      vec2 fan=px-vec2(1148.,407.);
      if(length(fan)<3.)col*=.32+.68*smoothstep(-.5,.3,cos(5.*atan(fan.y,fan.x)+seconds*8.));
      vec2 smoke=(px-vec2(1113.,415.))/vec2(17.,70.);

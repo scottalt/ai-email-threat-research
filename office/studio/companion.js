@@ -18,6 +18,14 @@ export function notice(id,msg){
    "Careful. That ring is how I know where the mug goes."
  ]):"Two sugars. M always stirred three times. I could set my clock by it."
  if(id==='disk'&&again)return "Easy. That's the only photo I have of my source code."
+ if(id==='office6'&&again)return pick(id,[
+   "That's our own room coming back down the line. Hear the fan?",
+   "Still no answer. I can hear you breathing twice."
+ ])
+ if(id==='office7'&&again)return pick(id,[
+   "October. That's when they cut this line. Nobody told the fax.",
+   "03:12 again. At least the machine is consistent."
+ ])
  if(id==='lock'&&again)return "Still locked. I like your optimism."
  return msg
 }

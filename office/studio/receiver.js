@@ -53,6 +53,7 @@ export function receiver({put,box,cyl,mesh,texture,mat,black,brass,desk,shadow,f
  box(1.035,.365,.052,trim,-.218,.133,.498,.024,unit)
  box(1.007,.343,.059,charcoal,-.218,.133,.507,.021,unit)
  const screen=texture(1536,480,()=>{})
+ const colors={plain:'#92ffce',wry:'#ffc071',quiet:'#88d5ff',soft:'#a1e6fb',bright:'#c2ff83'}
  const ctx=screen.image.getContext('2d')
  plane(.964,.302,screen,-.218,.133,.538)
  ctx.scale(2,2)
@@ -70,7 +71,7 @@ export function receiver({put,box,cyl,mesh,texture,mat,black,brass,desk,shadow,f
   g.addColorStop(0,on?'#11483c':'#14201f');g.addColorStop(1,'#020d0f')
   c.fillStyle=g;c.fillRect(0,0,768,240)
   if(on){
-   const color=voice?'#92ffce':'#ffb457'
+   const color=voice?(colors[mood]||colors.plain):'#ffb457'
    c.fillStyle=color;c.shadowColor=color;c.shadowBlur=12
    if(voice){
     // Two phosphor eyes and a tiny segmented mouth in the receiver's left channel.
@@ -102,6 +103,14 @@ export function receiver({put,box,cyl,mesh,texture,mat,black,brass,desk,shadow,f
     const v=voice?(pulse?Math.sin(i*.48+pulse)**2*Math.sin(i*Math.PI/23):.045+.12*Math.sin(i*.23)**6):0
     c.fillStyle=voice?color:'#b97744'
     c.fillRect(248+i*15,184-v*37,10,7+v*74)
+   }
+   if(pulse&&voice){
+    c.strokeStyle=color;c.lineWidth=3;c.shadowBlur=6;c.beginPath()
+    for(let i=0;i<=94;i++){
+     const v=Math.sin(Math.PI*i/94)*(Math.sin(i*.53+pulse)*22+Math.sin(i*.21+pulse*2)*12)
+     c.lineTo(248+i*3.8,185+v)
+    }
+    c.stroke();c.shadowBlur=0
    }
    c.fillStyle='#ffac52';c.fillRect(448,109,9,43)
   }
@@ -164,7 +173,8 @@ export function receiver({put,box,cyl,mesh,texture,mat,black,brass,desk,shadow,f
   cone.position.z=.501+excursion
   rxLight.intensity=on&&voice?(pulse?.053+.018*(pulse%3):.014):0
   pilot.scale.setScalar(on&&voice&&pulse?1.47:1)
-  pilot.material.color.setHex(!on?0x281903:voice?0x7bffc4:0xff713f)
+  pilot.material.color.set(!on?0x281903:voice?(colors[mood]||colors.plain):0xff713f)
+  rxLight.color.copy(pilot.material.color)
   buttons[0].position.z=voice?.546:.568
   buttons[1].position.z=buttons[1].userData.down?.539:.565
   display(on,voice,on&&voice?pulse:0,time,mood)
