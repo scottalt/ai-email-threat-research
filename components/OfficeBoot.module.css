@@ -14,7 +14,9 @@
 .track i { display:block; height:100%; background:#98ffba; transform-origin:left; transition:transform .3s ease-out }
 .boot p { margin:14px 0; color:#bbd7cb }
 .boot p::after { content:''; display:inline-block; margin-left:8px; width:7px; height:13px; background:#98ffba; animation:blink 1s steps(2) infinite }
-.boot button { color:#a3bfb3; text-decoration:underline; text-underline-offset:4px; padding:12px 0; cursor:pointer }
+.classic { margin-top:24px; border-top:1px solid #35584c; color:#bbd7cb; font-size:13px; line-height:1.6 }
+.classic b { color:#daeee2 }
+.boot button { color:#98ffba; font-size:14px; min-height:44px; text-decoration:underline; text-underline-offset:4px; padding:12px 0; cursor:pointer }
 .boot button:hover,.boot button:focus-visible { color:#fff }
 @keyframes blink { 50% { opacity:0 } }
 @media (prefers-reduced-motion:reduce) { .boot p::after { animation:none } .track i { transition:none } }

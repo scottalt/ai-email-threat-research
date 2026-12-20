@@ -104,7 +104,12 @@ try {
    }
    if(scenario==='phoneSkip'){
      await page.goto(base+'/play?room=1&office=1');
-     await page.getByRole('button',{name:'Use Classic view',exact:true}).tap();
+     const skip=page.getByRole('button',{name:'Use Classic view',exact:true});
+     await skip.waitFor();
+     const hint=page.locator('#classic-description');
+     assert.equal(await skip.getAttribute('aria-describedby'),'classic-description');
+     assert.match(await hint.innerText(),/3D office.*2D.*Back to office.*Mystery/s);
+     await skip.tap();
      await page.getByText('Back to office',{exact:true}).waitFor();
      assert.equal(await page.locator('[data-office-room]').count(),0);
      assert.deepEqual(deals,[]);

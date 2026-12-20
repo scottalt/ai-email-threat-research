@@ -47,7 +47,13 @@ export function OfficeBoot({ text = 'Connecting to the workstation', amount = 4,
       <strong>THREAT <span>TERMINAL</span></strong>
       <div className={styles.track}><i style={{ transform: `scaleX(${amount / 100})` }} /></div>
       <p role="status">{text}</p>
-      {skip && <button type="button" onClick={skip}>Use Classic view</button>}
+      {skip && <div className={styles.classic}>
+        <button type="button" onClick={skip} aria-describedby="classic-description">Use Classic view</button>
+        <div id="classic-description">
+          Skip the 3D office and play the phishing game in 2D.
+          Choose <b>Back to office</b> to return to the Mystery.
+        </div>
+      </div>}
     </div>
   </dialog>;
 }
