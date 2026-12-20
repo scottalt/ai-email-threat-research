@@ -58,11 +58,23 @@ export function createScene(canvas,screen,root=document.body){
    ink.drawImage(sample,294,y,90,2,296-bow,y,88,2)
   }
  }
+ let switching=false, pendingFrame=null
+ const gpu=renderer.getContext()
+ // Do not queue multiple camera frames behind a GPU that is still drawing.
+ function busy(){
+  if(!pendingFrame)return false
+  if(gpu.clientWaitSync(pendingFrame,0,0)===gpu.TIMEOUT_EXPIRED)return true
+  gpu.deleteSync(pendingFrame);pendingFrame=null
+  return false
+ }
  function paintRoom(){
+  if(switching)return
   const lens=tools?.camera(camera)??camera
   if(qualityMode==='Cinema'){fx??=cinema(renderer);fx.draw(scene,lens)}
   else renderer.render(scene,lens)
   reflectRoom(lens)
+  if(pendingFrame)gpu.deleteSync(pendingFrame)
+  pendingFrame=gpu.fenceSync(gpu.SYNC_GPU_COMMANDS_COMPLETE,0)
  }
  const scene=new T.Scene(), camera=new T.PerspectiveCamera(34,1,.1,120)
  scene.background=new T.Color(0x08141a)
@@ -366,6 +378,7 @@ export function createScene(canvas,screen,root=document.body){
   refresh(shadows){
    if(shadows)renderer.shadowMap.needsUpdate=true
    if(root.hasAttribute('data-walk')&&!still()){
+    if(!shadows&&busy())return
     lastWalkFrame=performance.now()
     if(lastWalkFrame-lastRain>=50){lastRain=lastWalkFrame;outside(lastWalkFrame*.001)}
     paintRoom();return
@@ -491,14 +504,14 @@ export function createScene(canvas,screen,root=document.body){
  let slow=0,stable=0,adaptive=1,lastWalkFrame=-Infinity
  function weather(now){
   if(document.hidden||root.hasAttribute('data-paused')||still()||root.classList.contains('flat'))return
-  if(now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=50)){
+  if(!switching&&!document.getElementById('paths')&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=50)){
    // Keep a stable cadence on panels whose refresh period does not divide 50ms.
    const elapsed=now-lastRain
    if(qualityMode==='Auto'&&elapsed>45&&elapsed<500){
     slow=elapsed>97?slow+1:Math.max(0,slow-1)
     stable=elapsed<69?stable+1:0
     if(slow>22||stable>340){
-     adaptive=T.MathUtils.clamp(adaptive+(slow>22?-.15:.075),.65,1)
+     adaptive=T.MathUtils.clamp(adaptive+(slow>22?-.15:.075),.5,1)
      slow=stable=0
      const ratio=autoRatio()
      if(Math.abs(renderer.getPixelRatio()-ratio)>.03)renderer.setPixelRatio(ratio)
@@ -528,7 +541,9 @@ export function createScene(canvas,screen,root=document.body){
   introFocus=intro?T.MathUtils.smoothstep(t,.18,.8):1
   const travel=Math.min(1,t*1.12)
   const s=intro?1-travel**3*(10-15*travel+6*travel**2):0
-  const height=mix(Math.max(6.48,(root.hasAttribute('data-devices')?10.55:5.95)/a),Math.max(4.63,5.93/a),zoom)
+  // Keep the login surface on the glass. Portrait crops the sides of the
+  // cabinet so the phone keyboard and six-digit code remain usable.
+  const height=view==='access'?Math.max(4.1,Math.min(6.48,h*.0067)):mix(Math.max(6.48,(root.hasAttribute('data-devices')?10.55:5.95)/a),Math.max(4.63,5.93/a),zoom)
   const settle=intro?.13*Math.sin(t*pi*4)*Math.sin(t*pi)**2:0
   camera.position.set(-3*s,-.23+.11*zoom+2.55*s+settle,1.074+height/(2*Math.tan(17*pi/180))+2*s)
   camera.lookAt(2.15*s*T.MathUtils.smoothstep(a,.75,1.5),-.23+.11*zoom+.76*s+settle,0)
@@ -571,6 +586,10 @@ export function createScene(canvas,screen,root=document.body){
    const corner=new V(-2.0925,1.7085,1.074).project(camera)
    const scale=h/height
    Object.assign(screen.style,{left:(1+corner.x)*w/2+'px',top:(1-corner.y)*h/2+'px',width:4.185*scale+'px',height:2.737*scale+'px',visibility:'visible'})
+  }
+  if(view==='access'){
+   screen.setAttribute('data-access-ready','')
+   parent.dispatchEvent(new Event('office-glass'))
   }
   if(t<1)frame=requestAnimationFrame(draw)
   else if(intro){view='title';from=zoom;start=now-800;root.dispatchEvent(new Event('studio-ready',{bubbles:true}))}
@@ -615,6 +634,7 @@ export function createScene(canvas,screen,root=document.body){
   camera.position.set(-3,4.77,14);camera.lookAt(0,-.78,0)
   await renderer.compileAsync(scene,camera)
   if(disposed)return
+  const began=performance.now()
   view='intro'
   try{draw(performance.now(),true)}finally{view=null}
   const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
@@ -625,9 +645,24 @@ export function createScene(canvas,screen,root=document.body){
    }finally{gl.deleteSync(sync)}
   }
   if(gl.isContextLost())throw Error('WebGL unavailable')
+  // Seed Auto from the measured warm-up instead of starting every device
+  // at supersampled resolution. Steady fast frames restore full quality.
+  if(qualityMode==='Auto'&&performance.now()-began>450&&!document.hidden){
+   adaptive=.5
+   renderer.setPixelRatio(autoRatio())
+  }
   await paint()
  }
- return {mountDisplay(surface){
+ return {
+  // Title, power, camera and tube updates used to submit separate full room
+  // renders before the browser could show even one of those frames.
+  beginShift(){switching=true;cancelAnimationFrame(frame)},
+  endShift(){
+   switching=false
+   cancelAnimationFrame(frame)
+   draw(performance.now())
+  },
+  mountDisplay(surface){
   const ray=new T.Raycaster(),coords=new T.Vector2()
   const image=new T.CanvasTexture(surface)
   image.colorSpace=T.SRGBColorSpace
@@ -673,6 +708,7 @@ export function createScene(canvas,screen,root=document.body){
   signal(powered||mood!=='plain',pulse,voice,still()?0:performance.now()*.001,mood)
   if(still()&&!root.classList.contains("flat"))paintRoom()
  },setHardware(on,value){
+  if(powered===on&&level===value)return
   powered=on;level=value
   if(view){cancelAnimationFrame(frame);draw(performance.now())}
  },setView(next,instant=false){
@@ -682,6 +718,7 @@ export function createScene(canvas,screen,root=document.body){
   if(next==='intro'){lastIntro=null;elapsed=0;zoom=0;screen.style.visibility='hidden'}
   view=next;from=zoom;start=performance.now()-(instant&&next!=='intro'?800:0);draw(performance.now())
  },dispose(){
+  if(pendingFrame)gpu.deleteSync(pendingFrame)
   cancelAnimationFrame(liftFrame)
   if(blinds)blinds.onkeydown=blinds.onclick=blinds.onpointerdown=blinds.onpointermove=blinds.onpointerup=blinds.onpointercancel=blinds.onlostpointercapture=null
   disposed=true;lightMeter.disconnect();mirror.remove();fx?.dispose();tools?.dispose();papers?.dispose();mouse.dispose();board.dispose();bounceMap.dispose();chain.dispose();pressEvents.abort();finish.dispose();reflection.dispose();nightReflection.dispose()

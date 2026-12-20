@@ -247,7 +247,7 @@ export function office({
     const spot=put(new SpotLight(color,power,23,angle,.72,2),x,5.96,z,C)
     spot.target=w(tx,ty,tz)
     spot.castShadow=true
-    const size=innerWidth<800?768:1536
+    const size=renderer.getPixelRatio()<1?512:innerWidth<800?768:1536
     spot.shadow.mapSize.set(size,size)
     spot.shadow.camera.near=.35
     spot.shadow.normalBias=.018
@@ -1064,19 +1064,24 @@ export function office({
     }
     card.visible=false;keepsakes.push(card)
   }
+  const printEvidence=[]
   for(const kind of ['paper','card']){
     const sheet=w(0,0,0,0,J)
-    for(const side of [1,-1]){
+    printEvidence.push(()=>{
+     if(sheet.children.length)return
+     for(const side of [1,-1]){
       const map=texture(1440,1840,c=>evidence(c,kind,side<0))
       const face=mesh(new PlaneGeometry(2.08,2.66),new MeshBasicMaterial({map}),0,0,.004*side,sheet)
       if(side<0)face.rotation.y=Math.PI
-    }
+     }
+    })
     sheet.visible=false;keepsakes.push(sheet)
   }
   const documents=pt.concat(keepsakes)
   const noteId={Floor:3,Photo:6,Memo:7,Trash:8,Toss:8,Coat:9}
   const files=['Badge','Report','Photo']
   function pick(index){
+    printEvidence[index-8]?.()
     held=index;paperSide=1;turnNote=0
     if(index<pt.length)sr(index,cr[index])
     if(index===8||index===9){

@@ -1,7 +1,7 @@
 .desk {
   --width: max(100vw, 177.778dvh, 1250px);
   --c-primary:#abffd2; --c-secondary:#b1dacc; --c-muted:#91b9aa; --c-dark:#739e90; --c-accent:#ffd08b; --c-bg:transparent;
-  position:fixed; inset:0; height:100dvh; z-index:110; display:grid; place-items:center;
+  position:fixed; inset:0; height:100dvh; z-index:125; display:grid; place-items:center;
   background:#07100f url('/office-night.jpg') center / var(--width) auto no-repeat;
   font:15px/1.48 var(--font-geist-mono),monospace; color:var(--c-primary);
 }
@@ -48,3 +48,18 @@
 .content form:has(input[autocomplete=one-time-code]) button[type=button] {width:auto;min-height:36px}
 .content button[type=button]:disabled {cursor:default}
 :global(body):has(.desk) {overflow:hidden}
+
+/* The room reports the exact projection of the tube after every camera
+   resize. The still image is only the loading and no-WebGL fallback. */
+:global([data-glass]) .desk {background:none; padding:0}
+:global([data-glass]) .screen {
+  position:absolute; left:var(--glass-left); top:var(--glass-top);
+  width:var(--glass-width); height:var(--glass-height); max-height:none;
+  background-color:#001a14a8; border:0; border-radius:9%;
+  box-shadow:inset 0 0 34px #0009,0 0 24px #72ffc41c;
+}
+:global([data-glass]) .content {padding:16px 6%}
+@media(max-aspect-ratio:1/1) {
+  :global([data-glass]) .screen {width:min(94vw,var(--glass-width));left:50%;transform:translateX(-50%)}
+  :global([data-glass]) .content {padding:14px 5%}
+}

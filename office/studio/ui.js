@@ -9,6 +9,7 @@ if(!hosted){location.replace('/play?room=1&office=1');throw new Error('Office re
 let station
 if(hosted)window.terminal={draw:(data,c)=>{
  window.terminal.latest=[data,c]
+ window.dispatchEvent(new Event('office-frame'))
  const audible=data.mode!=='research'&&data.sound
  if(s.ambient!==audible){
   s.ambient=s.clicks=audible
@@ -657,6 +658,23 @@ if(entry){
  scene?.setHardware(false,1)
  scene?.resize()
 }
+if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.terminal.latest){
+ loader.remove()
+ document.body.dataset.access=''
+ scene.setHardware(true,1)
+ scene.setView('access',true)
+ const lost=()=>{
+  el.removeAttribute('data-access-ready')
+  parent.dispatchEvent(new Event('office-glass'))
+  window.command?.('reader')
+ }
+ const canvas=document.querySelector('canvas')
+ canvas.addEventListener('webglcontextlost',lost,{once:true})
+ await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
+ canvas.removeEventListener('webglcontextlost',lost)
+ delete document.body.dataset.access
+ scene.setHardware(false,1)
+}
 const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
  scene.setView('title',true)
@@ -665,6 +683,7 @@ if(hosted&&scene){
   document.body.dataset.route=resumeShift
   mystery=resumeShift==='story'
  }else mystery=await choosePath()
+ scene.beginShift()
  if(!mystery)firstShift=false
  else journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
   rustle(kind){
@@ -684,17 +703,22 @@ if(hosted)document.querySelector('canvas').addEventListener('webglcontextlost',(
 if(hosted&&!scene){
  loader.remove();window.command?.('reader')
 }else if(hosted&&(!mystery||resumeShift==='story')){
- loader.remove();title()
+ loader.remove();go('Title')
  if(!crt.on)power.click()
  act('enter')
 }else if(scene && !entry && !new URLSearchParams(location.search).has('seated')){
  progress('Entering the office...',100)
- title()
+ go('Title')
  document.getElementById('walk-office')?.click()
- await new Promise(resolve=>requestAnimationFrame(resolve))
  loader.remove()
  if(document.body.dataset.walk)guideRadio()
 }else{
  loader.remove()
  if(s.intro)intro();else title()
+}
+
+if(hosted&&scene){
+ scene.endShift()
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ document.getElementById('shift-transition')?.remove()
 }

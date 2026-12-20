@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { usePlayer } from '@/lib/usePlayer';
-import { roomRequested } from '@/lib/room-preview';
+import { officeRequested, roomRequested } from '@/lib/room-preview';
 import { RoomPilot } from './RoomPilot';
 import dynamic from 'next/dynamic';
 
@@ -12,10 +13,16 @@ const Game = dynamic(() => import('./Game').then((m) => m.Game), {
 
 function GameEntry() {
   const { loading, profile } = usePlayer();
+  // Keep the loaded room across login, but start a fresh game on sign-out.
+  const ready = !!profile?.displayName;
+  const [session, setSession] = useState({ ready, key: 0 });
+  if (!loading && session.ready !== ready) {
+    setSession({ ready, key: session.key + (ready ? 0 : 1) });
+  }
   if (!roomRequested()) return <Game />;
   if (loading) return null;
-  if (!profile?.displayName) return <Game />;
-  return <RoomPilot>{report => <Game onRoomView={report} />}</RoomPilot>;
+  if (!profile?.displayName && !officeRequested()) return <Game />;
+  return <RoomPilot key={session.key} access={!ready}>{report => <Game onRoomView={report} />}</RoomPilot>;
 }
 
 // The URL opt-in is evaluated only after the browser has mounted.

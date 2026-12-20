@@ -17,7 +17,14 @@ export function choosePath(){
  return new Promise(resolve=>box.onclick=e=>{
   const route=e.target.closest('button')?.dataset.route
   if(!route)return
+  box.onclick=null
+  const note=document.createElement('div')
+  note.id='shift-transition'
+  note.setAttribute('role','status')
+  note.textContent=route==='story'?'Entering the office...':'Connecting to the inbox...'
+  document.body.append(note)
   box.close();box.remove();document.body.dataset.route=route
-  resolve(route==='story')
+  // Present the selection before construction of the walkable room.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(route==='story')))
  })
 }

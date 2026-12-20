@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { createContext, useEffect, useRef } from 'react';
+import { createContext, useEffect, useRef, useState } from 'react';
 import type { SafeDealCard } from '@/lib/card-utils';
 import type { RoundResult } from '@/lib/types';
 
@@ -29,7 +29,8 @@ type OfficeWindow = Window & {
 
 // The original office owns the camera and computer. The mounted Game is the
 // only owner of a deal, confidence timing, answers, checks and finalization.
-export function Office({ frame, confidence, turn, reader, resume }: {
+export function Office({ frame, confidence, turn, reader, resume, access }: {
+  access: boolean;
   resume: 'desk' | 'story' | null;
   frame: DisplayFrame | null;
   confidence: number;
@@ -37,6 +38,32 @@ export function Office({ frame, confidence, turn, reader, resume }: {
   reader: () => void;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  // Keep the iframe URL stable through authentication. Only the gameplay
+  // frame leaves React. The email, OTP and account controls stay in this page.
+  const [source] = useState(() => '/office/index.html?host=1' +
+    (access ? '&access=1' : resume ? '&resume=' + resume : ''));
+  useEffect(() => {
+    if (!access) return;
+    const host = ref.current!;
+    const shell = host.parentElement!;
+    function align() {
+      const glass = host.contentDocument?.getElementById('screen');
+      if (!glass?.hasAttribute('data-access-ready')) {
+        shell.removeAttribute('data-glass');
+        return;
+      }
+      for (const prop of ['left', 'top', 'width', 'height'] as const) {
+        shell.style.setProperty('--glass-' + prop, glass.style[prop]);
+      }
+      shell.setAttribute('data-glass', '');
+    }
+    window.addEventListener('office-glass', align);
+    align();
+    return () => {
+      window.removeEventListener('office-glass', align);
+      shell.removeAttribute('data-glass');
+    };
+  }, [access]);
   // Keep interactive multi-step modes mounted in the same game tree and
   // project their controls onto the moving cabinet without copying state.
   useEffect(() => {
@@ -118,6 +145,6 @@ export function Office({ frame, confidence, turn, reader, resume }: {
       delete screen.command;
     };
   }, [frame, confidence, reader, turn]);
-  return <iframe ref={ref} src={resume ? '/office/index.html?host=1&resume=' + resume : '/office/index.html?host=1'} title="Threat Terminal office"
+  return <iframe ref={ref} src={source} inert={access} aria-hidden={access || undefined} title="Threat Terminal office"
     style={{position:'fixed', inset:0, width:'100%', height:'100dvh', background:'#06100f', border:0, zIndex:120}} />;
 }

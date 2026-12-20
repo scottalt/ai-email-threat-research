@@ -11,7 +11,7 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- for(const scenario of disabled ? ['disabled'] : ['phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : ['phoneAccess','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
   const mobile=scenario.startsWith('phone');
   const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
@@ -20,7 +20,12 @@ try {
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   await page.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
-   if(url.origin==='http://127.0.0.1:54329')return route.fulfill({json:{id:'fixture',app_metadata:{},user_metadata:{}}});
+   if(url.origin==='http://127.0.0.1:54329'||url.origin==='https://fixture.supabase.co'){
+    const user={id:'fixture',app_metadata:{},user_metadata:{}};
+    if(path.endsWith('/verify'))return route.fulfill({json:{access_token:'local',refresh_token:'local',expires_in:3600,token_type:'bearer',user}});
+    return route.fulfill({json:user});
+   }
+   if(path==='/api/auth/ensure-user')return route.fulfill({json:{existing:true}});
    if(url.origin!==base)return route.abort();
    if(path.startsWith('/room/')){
     assets.push(path);
@@ -39,7 +44,7 @@ try {
    }
    return route.fulfill({json});
   });
-  await page.addInitScript(()=>{
+  if(scenario!=='phoneAccess')await page.addInitScript(()=>{
     sessionStorage.setItem('bootSeen','1');
     sessionStorage.setItem('p:fixture:sigint_spoke','1');
     document.cookie='sb-127-auth-token='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))+'; path=/play';
@@ -47,6 +52,24 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario==='phoneAccess'){
+     await page.goto(base+'/play?room=1&office=1');
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     await page.locator('[data-glass]').waitFor({state:'attached',timeout:60000});
+     await office.locator('body').evaluate(el=>el.dataset.retained='yes');
+     await page.getByText(/Sign in or create/).tap();
+     await page.getByLabel('Email address').fill('demo@example.invalid');
+     await page.getByText(/SEND CODE/).tap();
+     await page.getByLabel('Verification code').fill('123456');
+     await page.getByText(/VERIFY/).tap();
+     await office.locator('#paths').waitFor();
+     assert.equal(await office.locator('body').getAttribute('data-retained'),'yes');
+     await office.locator('[data-route=desk]').tap();
+     await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    if(scenario==='phoneOffice'){
      await page.goto(base+'/play?room=1&office=1');
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');

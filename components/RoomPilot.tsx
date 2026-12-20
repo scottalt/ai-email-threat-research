@@ -28,7 +28,8 @@ type RoomModule = {
 // Keep the renderer and its imperative DOM completely separate from React's game.
 const entry = '/room/c922a97d8bcd/room.js';
 
-export function RoomPilot({ children }: {
+export function RoomPilot({ children, access }: {
+  access: boolean;
   children: (report: (view: RoomView) => void) => ReactNode;
 }) {
   const receiver = useRef<Receiver | null>(null);
@@ -294,7 +295,7 @@ export function RoomPilot({ children }: {
   };
 
   return (
-    <div className={styles.pilot} data-native={native || undefined} data-study={study || undefined} data-panel={panel ? frame?.mode : undefined} data-large={large || undefined} data-voice={voice && !sleeping ? "on" : "off"} data-sleep={sleeping || undefined} data-office={office || undefined} data-pilot={study ? 'off' : full ? 'phone' : status} data-state={status} data-room-audio={audible || undefined} data-opening={opening || undefined}>
+    <div className={styles.pilot} data-native={native && !access || undefined} data-access={access || undefined} data-study={study || undefined} data-panel={panel ? frame?.mode : undefined} data-large={large || undefined} data-voice={voice && !sleeping ? "on" : "off"} data-sleep={sleeping || undefined} data-office={office || undefined} data-pilot={access || study ? 'off' : full ? 'phone' : status} data-state={status} data-room-audio={audible || undefined} data-opening={opening || undefined}>
       <div ref={stage} className={styles.stage} data-devices={office ? '' : undefined}
         data-live={office && !full && (status === 'desk' || status === 'ready') || undefined}>
         <button id="lamp" className="device" aria-label="Desk lamp" aria-pressed={lit}
@@ -335,22 +336,22 @@ export function RoomPilot({ children }: {
           {status === 'desk' ? 'Enter terminal' : office && status === 'boot' ? 'Open without 3D' : 'Skip opening'}
         </button>
       )}
-      {full && <div className={styles.tube} aria-hidden="true">
+      {full && !access && <div className={styles.tube} aria-hidden="true">
         <div className={styles.glass} />
         <div className={styles.badge}><i /> TT-86 <span /> <b /></div>
       </div>}
-      {!native && status === 'off' && inClassic && (atMenu || officeRequested()) &&
+      {!access && !native && status === 'off' && inClassic && (atMenu || officeRequested()) &&
         <button type="button" className={styles.returnKey} onClick={() => {
           if (officeRequested()) backToOffice();
           else { setInClassic(false); cancelled.current = false; retry(n => n + 1); }
         }}>Back to office</button>}
-      {native && <Office resume={resume} frame={frame} confidence={setting} turn={turn} reader={reader} />}
-      <div ref={game} aria-hidden={(native && !study && !panel) || undefined} className={styles.game} inert={opening || sleeping}>
+      {native && <Office access={access} resume={resume} frame={access ? null : frame} confidence={setting} turn={turn} reader={reader} />}
+      <div ref={game} aria-hidden={(!access && native && !study && !panel) || undefined} className={styles.game} inert={opening || sleeping}>
         {panel && <div className={styles.panelBar}>
           <b>{frame?.mode === 'h2h' ? 'PvP' : frame?.mode === 'daily' ? 'DAILY' : 'DEADLOCK'}</b>
           <button onClick={() => setLarge(!large)}>{large ? 'Back to office' : 'Enlarge'}</button>
         </div>}
-        {!native && (full || status === 'ready') && <header className={styles.consoleBar}>
+        {!access && !native && (full || status === 'ready') && <header className={styles.consoleBar}>
           {officeRequested() ? <button onClick={backToOffice}>Back to office</button> : status === 'phone' && atMenu && !matchMedia('(prefers-reduced-motion: reduce)').matches
             ? <button title={fallback || 'Reopen the office'} onClick={() => retry(n => n + 1)}>{fallback ? fallback + ' / Retry' : 'Open office'}</button>
             : <span>TT-86 <b>/</b> TERMINAL</span>}
@@ -369,10 +370,10 @@ export function RoomPilot({ children }: {
             </div>
           </details>
         </header>}
-        <OfficeFeed.Provider value={native ? publish : null}>
-        <RoomRadio.Provider value={!native && (full || status === 'ready') ? pulse : null}>
+        <OfficeFeed.Provider value={native && !access ? publish : null}>
+        <RoomRadio.Provider value={!access && !native && (full || status === 'ready') ? pulse : null}>
           <RoomDial.Provider value={(!study && !panel && native) || status === 'ready' ? registerDial : null}>
-          <CrtDisplay.Provider value={!study && (full || status === 'ready')}>{children(report)}</CrtDisplay.Provider>
+          <CrtDisplay.Provider value={!access && !study && (full || status === 'ready')}>{children(report)}</CrtDisplay.Provider>
           </RoomDial.Provider>
         </RoomRadio.Provider>
         </OfficeFeed.Provider>
