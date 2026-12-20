@@ -54,7 +54,7 @@ test.describe('Freeplay Mode', () => {
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.name));
       await injectSession(page, supabaseUrl, user.accessToken, user.refreshToken);
-      await page.goto('/play?room=1&office=1');
+      await page.goto('/play');
       const office = page.frameLocator('iframe[title="Threat Terminal office"]');
       const tap = async (name: string) => office.getByRole('button', { name, exact: true }).tap({ timeout: 25_000 });
       await expect(office.getByRole('button', { name: 'EXPLORE OFFICE', exact: true })).toBeVisible({ timeout: 80_000 });

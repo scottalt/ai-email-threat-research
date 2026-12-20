@@ -3,6 +3,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const disabled = process.argv.includes('--disabled');
 const base = disabled ? 'http://127.0.0.1:4362' : 'http://127.0.0.1:' + (Number(process.env.ROOM_SMOKE_PORT) || 4361);
+const officePath = process.argv.includes('--default') ? '/play' : '/play?room=1&office=1';
 const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
 const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'technical',
   researchGraduated:true,researchAnswersSubmitted:30,researchSessionsCompleted:3,
@@ -11,9 +12,9 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- const entryScenarios = ['phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
+ const entryScenarios = ['classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
   const login=scenario==='phoneAccess'||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
@@ -79,7 +80,7 @@ try {
   if(!modes)await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
    if(scenario.endsWith('Entry')){
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const primary=office.getByRole('button',{name:/RESEARCH MODE/});
      await primary.waitFor({state:'attached',timeout:60000});
@@ -96,7 +97,7 @@ try {
      continue;
    }
    if(modes){
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const button=name=>page.getByRole('button',{name});
      const select=async name=>{
@@ -152,7 +153,7 @@ try {
      });
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const menu=office.locator('#paths');
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap({timeout:60000});
      await menu.waitFor({timeout:60000});
      assert.equal(cloud.flags,0);
@@ -183,7 +184,7 @@ try {
      continue;
    }
    if(scenario==='phoneSkip'){
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      const skip=page.getByRole('button',{name:'Use Classic view',exact:true});
      await skip.waitFor();
      const hint=page.locator('#classic-description');
@@ -198,7 +199,7 @@ try {
      continue;
    }
    if(login){
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      await page.getByRole('button',{name:'Use Classic view',exact:true}).waitFor();
      await page.locator('[data-glass]').waitFor({state:'attached',timeout:60000});
@@ -258,7 +259,7 @@ try {
      continue;
    }
    if(scenario==='phoneOffice'){
-     await page.goto(base+'/play?room=1&office=1');
+     await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:60000});
      const desk=()=>office.locator('[data-route=desk]').tap({timeout:60000});
@@ -284,7 +285,7 @@ try {
      console.log('PASS',scenario);
      continue;
    }
-   await page.goto(base+'/play'+(scenario==='classic'?'':mobile?'?room=1&phone=1':'?room=1'));
+   await page.goto(base+'/play'+(scenario==='classic'?'?room=0':mobile?'?room=1&phone=1':'?room=1'));
    if(['play','research','switch','loss'].includes(scenario)){
      if(scenario!=='play')await page.getByRole('button',{name:'Skip opening'}).click();
      if(scenario==='play'){
@@ -342,7 +343,8 @@ try {
     assert.equal(deals.length,1);
     assert.equal(await page.locator('[data-room-canvas]').count(),0);
    }else if(['classic','small','blocked'].includes(scenario)){
-    await page.waitForSelector(scenario==='classic'?'[data-pilot=off]':'[data-state=phone]',{state:'attached'});
+    if(scenario==='classic')assert.equal(await page.locator('[data-pilot],iframe[title="Threat Terminal office"]').count(),0);
+    else await page.waitForSelector('[data-state=phone]',{state:'attached'});
     assert.equal(assets.length,scenario==='blocked'?1:0);
    }else{
     const exit=page.getByRole('button',{name:'Classic view'});
