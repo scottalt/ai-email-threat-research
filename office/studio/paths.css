@@ -30,6 +30,10 @@ body[data-route=desk] :is(#desk-tools,#keepsakes,#walk-office){display:none!impo
 #pocket p{white-space:normal}
 
 body[data-access] main > :not(canvas) {visibility:hidden!important}
+#office-wait{margin:auto;padding:16px;background:#031310;color:#afffd1;border:1px solid #618f79;font:16px jet,monospace}
+/* Skip the loading flash on a warm handoff. Keep input blocked during the handoff. */
+#office-wait,#office-wait::backdrop,#shift-transition{animation:show-wait 0s 180ms backwards}
+@keyframes show-wait{from{opacity:0}to{opacity:1}}
 #shift-transition {
  position:fixed;inset:0;z-index:2147483647;background:#031310dc;
  display:grid;place-content:center;color:#afffd1;font:16px jet,monospace;pointer-events:auto;

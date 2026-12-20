@@ -154,7 +154,7 @@ export function journal({speak,silence,endRadio,radioPanel,reduce,rustle}){
  window.addEventListener('case-notes',()=>open())
  window.addEventListener('relay-update',update)
  window.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+  if(root.dataset.route!=='story'||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
   const key=e.key.toLowerCase()
   if(box.open){
    if(key==='escape'){e.preventDefault();close()}

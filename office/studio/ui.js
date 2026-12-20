@@ -8,7 +8,7 @@ import {pauseMenu} from './pause.js'
 import {bootOffice} from './phosphor-ui.js'
 const hosted=parent!==window && new URLSearchParams(location.search).get('host')==='1'
 if(!hosted){location.replace('/play?room=1&office=1');throw new Error('Office requires the game host')}
-let station
+let station,warmRoom,caseReady,changing=false
 if(hosted)window.terminal={draw:(data,c)=>{
  window.terminal.latest=[data,c]
  window.dispatchEvent(new Event('office-frame'))
@@ -224,7 +224,7 @@ function radioPanel(){
  return guide
 }
 function guideRadio(seated=false){
- if(!firstShift||!cold)return
+ if(!firstShift||(!cold&&seated))return
  endRadio()
  const touch=matchMedia('(pointer:coarse)').matches
  const guide=radioGuide=radioPanel()
@@ -243,7 +243,7 @@ function guideRadio(seated=false){
  },6100)
 }
 document.body.addEventListener('look-around',e=>{
- if(radioGuide&&!e.detail)guideRadio(true)
+ if(radioGuide&&!e.detail){if(cold)guideRadio(true);else endRadio()}
  else if(radioGuide&&e.detail)endRadio()
 })
 document.body.addEventListener('desk-story',endRadio,true)
@@ -524,7 +524,7 @@ function act(k){
    return window.command?.('reader')
   }
   endRadio();silence();page='Workstation';scene.setView('app',s.reduce||innerWidth/innerHeight<=1.1)
-  station=bootOffice({scene,el,speak,silence,crt,clickFx,reduced:s.reduce,firstShift,mystery})
+  station=bootOffice({scene,el,speak,silence,crt,clickFx,reduced:s.reduce,firstShift,mystery,changeShift})
   if(window.terminal.latest)station.draw(...window.terminal.latest)
   return
  }
@@ -650,7 +650,6 @@ try{
  try{prepareRain()}catch{}
  progress('Preparing the desk',24)
  const {createScene}=await workstation
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  progress('Building the room',35)
  await paint()
  scene=createScene(document.querySelector('canvas'),el)
@@ -659,18 +658,8 @@ try{
  progress('Calibrating the monitor',68)
  await paint()
  await scene.prepareDisplay()
- if(hosted&&exploreOffice){
-  progress('Setting up the office',75)
-  await new Promise(resolve=>{
-   // A busy browser must still reach sign-in. Continue unfinished work
-   // in idle time until the player actually chooses a shift.
-   const limit=setTimeout(resolve,6500)
-   scene.preloadOffice((text,n)=>{if(loader.isConnected)progress(text,n)},()=>{
-    clearTimeout(limit)
-    resolve()
-   })
-  })
- }
+ // Only build graphics during login and menu idle time. No save requests.
+ warmRoom=new Promise(resolve=>scene.preloadOffice(()=>{},resolve))
  await Promise.race([writing,new Promise(resolve=>setTimeout(resolve,300))])
 }catch(error){
  console.warn('Using compact display',error)
@@ -709,25 +698,10 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
  delete document.body.dataset.access
  scene.setHardware(false,1)
 }
-const resumeShift = new URLSearchParams(location.search).get('resume')
-if(hosted&&scene){
- if(resumeShift==='story'||exploreOffice){
-  if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
-  await loadCase(window.terminal.latest[0].owner)
- }
- scene.setView('title',true)
- loader.remove()
- if(exploreOffice){
-  progress('Office options',100)
-  mystery=await choosePath()
- }else{
-  mystery=resumeShift==='story'
-  document.body.dataset.route=mystery?'story':'desk'
- }
- scene.beginShift()
+function setupShift(){
  firstShift=mystery&&!relay.briefed
  if(mystery)relay.mark(128)
- if(mystery)journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
+ if(mystery&&!document.getElementById("casebook"))journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
   rustle(kind){
    if(!s.clicks||document.hidden)return
    try{
@@ -739,6 +713,61 @@ if(hosted&&scene){
    }catch{}
   }
  })
+}
+function readCase(){
+ return caseReady??=loadCase(window.terminal.latest[0].owner)
+}
+// Keep the canvas, game bridge and input listeners alive across shifts.
+async function changeShift(explore){
+ if(changing||window.terminal.latest?.[0]?.phase!=='start')return
+ changing=true
+ const wait=document.createElement('dialog')
+ wait.id='office-wait'
+ wait.textContent='Checking case progress...'
+ try{
+  if(explore){
+   document.body.append(wait)
+   wait.showModal()
+   await readCase()
+   if(!wait.open)return
+   wait.close()
+   if(!await choosePath())return
+   await warmRoom
+  }
+  endRadio()
+  silence()
+  mystery=explore
+  document.body.dataset.route=mystery?'story':'desk'
+  setupShift()
+  station.shift(mystery,firstShift)
+  if(mystery){
+   window.dispatchEvent(new Event('leave-seat'))
+   if(document.body.dataset.walk)guideRadio()
+  }
+ }finally{
+  wait.remove()
+  document.getElementById('shift-transition')?.remove()
+  changing=false
+ }
+}
+const resumeShift = new URLSearchParams(location.search).get('resume')
+if(hosted&&scene){
+ if(resumeShift==='story'||exploreOffice){
+  if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
+  await readCase()
+ }
+ scene.setView('title',true)
+ loader.remove()
+ if(exploreOffice){
+  progress('Office options',100)
+  mystery=await choosePath()
+ }else{
+  mystery=resumeShift==='story'
+  document.body.dataset.route=mystery?'story':'desk'
+ }
+ if(mystery&&exploreOffice)await warmRoom
+ scene.beginShift()
+ setupShift()
 }
 main.inert=false
 if(hosted)document.querySelector('canvas').addEventListener('webglcontextlost',()=>window.command?.('reader'))

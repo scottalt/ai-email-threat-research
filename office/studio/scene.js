@@ -695,7 +695,7 @@ export function createScene(canvas,screen,root=document.body){
   for(const child of room.children)child.traverseVisible(object=>{
    const material=object.material
    if(material)for(const value of Object.values(material)){
-    if(value?.isCanvasTexture)maps.add(value)
+    if(value?.isCanvasTexture||(value?.isTexture&&value.image?.complete&&value.image.naturalWidth))maps.add(value)
    }
   })
   for(const map of maps){
@@ -705,19 +705,28 @@ export function createScene(canvas,screen,root=document.body){
  }
  let cancelPreload
  function preloadOffice(status,done){
-  if(!tools||disposed||cancelPreload)return
+  if(!tools||disposed||cancelPreload)return done()
   const work=warmOffice(status)
-  let id,stopped=false,quietUntil=0
+  let id,retry,stopped=false,quietUntil=0
   // No field contents cross into the room. Let the player finish typing.
   const pause=()=>{quietUntil=performance.now()+300}
   parent.addEventListener('office-input',pause)
   const idle=typeof window.requestIdleCallback==='function'
   function schedule(){
-   id=idle?window.requestIdleCallback(step,{timeout:160}):setTimeout(step,32)
+   // When the player has already chosen the case, use short foreground
+   // batches rather than waiting for spare time between every texture.
+   if(document.getElementById('shift-transition')){
+    retry=setTimeout(()=>step(),0)
+   }else id=idle?window.requestIdleCallback(step,{timeout:160}):setTimeout(step,32)
   }
   function step(deadline){
-   if(stopped||disposed||gpu.isContextLost())return
-   if(document.hidden||performance.now()<quietUntil||(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3)){
+   if(stopped||disposed||gpu.isContextLost())return done()
+   const phase=window.terminal?.latest?.[0]?.phase
+   if((phase&&phase!=='start')||document.hidden){
+    retry=setTimeout(schedule,500)
+    return
+   }
+   if(performance.now()<quietUntil||(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3)){
     schedule();return
    }
    try{
@@ -739,6 +748,7 @@ export function createScene(canvas,screen,root=document.body){
   }
   cancelPreload=()=>{
    stopped=true
+   clearTimeout(retry)
    parent.removeEventListener('office-input',pause)
    if(idle)window.cancelIdleCallback(id)
    else clearTimeout(id)
@@ -774,7 +784,7 @@ export function createScene(canvas,screen,root=document.body){
   },
   // Title, power, camera and tube updates used to submit separate full room
   // renders before the browser could show even one of those frames.
-  beginShift(){cancelPreload?.();switching=true;cancelAnimationFrame(frame)},
+  beginShift(){switching=true;cancelAnimationFrame(frame)},
   endShift(){
    switching=false
    cancelAnimationFrame(frame)

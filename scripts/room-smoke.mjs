@@ -12,7 +12,7 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- const entryScenarios = ['classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
+ const entryScenarios = ['deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
  for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
@@ -79,6 +79,34 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   if(!modes)await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario==='deskWalk'){
+     let documents=0;
+     page.on('request',request=>{
+       if(new URL(request.url()).pathname==='/office/index.html')documents++;
+     });
+     await page.goto(base+officePath);
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     const press=name=>office.getByRole('button',{name,exact:true}).press('Enter',{timeout:60000});
+     const body=office.locator('body');
+     await office.getByRole('button',{name:'EXPLORE OFFICE'}).waitFor({state:'attached',timeout:60000});
+     await expect.poll(()=>body.evaluate(()=>performance.getEntriesByName('office-preloaded').length),{timeout:60000}).toBe(1);
+     assert.equal(mysteryRequests,0);
+     await press('EXPLORE OFFICE');
+     await office.locator('button[data-route=story]').click();
+     for(let i=0;i<2;i++){
+       await office.locator('body[data-walk]').waitFor({state:'attached'});
+       await page.keyboard.press('Enter');
+       await office.locator('body[data-walk]').waitFor({state:'detached'});
+       if(!i)await press('STAND UP');
+     }
+     await press('BACK TO DESK');
+     await office.getByRole('button',{name:'EXPLORE OFFICE'}).waitFor({state:'attached'});
+     assert.equal(documents,1);
+     assert.deepEqual(deals,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario,documents,'office document');
+     continue;
+   }
    if(scenario.endsWith('Entry')){
      await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
@@ -224,7 +252,7 @@ try {
      assert.deepEqual(deals,[]);
      if(scenario==='phoneMystery'){
        await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap();
-       await office.locator('[data-route=story]').tap({timeout:60000});
+       await office.locator('button[data-route=story]').tap({timeout:60000});
        await office.locator('body[data-walk]').waitFor({state:'attached'});
        await office.locator('#shift-transition').waitFor({state:'detached'});
        // Approach the scrap with the same gestures as a phone player.
@@ -252,6 +280,21 @@ try {
        await sheet.waitFor({state:'hidden'});
        await use.tap();
        await office.locator('#field-goal').waitFor();
+       const body=office.locator('body');
+       assert.equal(await body.getAttribute('data-retained'),'yes');
+       assert.equal(await body.evaluate(()=>performance.getEntriesByName('office-preloaded').length),1);
+       await page.keyboard.press('Enter');
+       const stand=office.getByRole('button',{name:'STAND UP',exact:true});
+       await stand.waitFor();
+       const before=Date.now();
+       await stand.tap();
+       await office.locator('body[data-walk]').waitFor({state:'attached'});
+       console.log('Warm stand up including Playwright tap (ms)',Date.now()-before);
+       assert.equal(await body.getAttribute('data-retained'),'yes');
+       await page.keyboard.press('Enter');
+       await office.getByRole('button',{name:'BACK TO DESK',exact:true}).tap();
+       await office.getByRole('button',{name:'EXPLORE OFFICE'}).waitFor();
+       assert.equal(await body.getAttribute('data-retained'),'yes');
 
      }
      assert.deepEqual(errors,[]);
@@ -262,7 +305,7 @@ try {
      await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:60000});
-     const desk=()=>office.locator('[data-route=desk]').tap({timeout:60000});
+     const desk=()=>office.locator('button[data-route=desk]').tap({timeout:60000});
      const roundTrip=async()=>{
        await tap('READER');
        await page.getByText('Classic view',{exact:true}).tap();
