@@ -676,12 +676,19 @@ export function createScene(canvas,screen,root=document.body){
   }
   await paint()
  }
- // Generate the same objects used by open(), yielding between desk props.
- // Only the visual assets are prepared; no story events or input handlers.
- function* warmOffice(status){
-  let room
-  while(!(room=tools.buildBatch()))yield
-  yield
+ // Build hidden geometry alongside desk downloads. Never start the walker
+ // or access case data here. Yield so loader paints and Classic still work.
+ const yieldTask=()=>window.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0))
+ async function buildRoom(){
+  if(!tools)return
+  while(!disposed&&!gpu.isContextLost()){
+   const room=tools.buildBatch()
+   if(room)return room
+   await yieldTask()
+  }
+ }
+ async function warmOffice(room,status){
+  if(!room||disposed||gpu.isContextLost())return
   status('Preparing office lighting',86)
   // Compile the extra lighting variants, then hide the group again before
   // any visible frame. Three collects lights synchronously in compileAsync.
@@ -689,8 +696,8 @@ export function createScene(canvas,screen,root=document.body){
   room.visible=true
   try{compiled=renderer.compileAsync(scene,camera)}
   finally{room.visible=false}
-  compiled.catch(()=>{}) // normal rendering will retry on entry
-  yield
+  await compiled
+  if(disposed||gpu.isContextLost())return
   status('Finishing the room',93)
   const maps=new Set()
   // Keep close-up evidence textures off the GPU until inspected.
@@ -700,62 +707,21 @@ export function createScene(canvas,screen,root=document.body){
     if(value?.isCanvasTexture||(value?.isTexture&&value.image?.complete&&value.image.naturalWidth))maps.add(value)
    }
   })
+  let start=performance.now()
   for(const map of maps){
+   if(disposed||gpu.isContextLost())return
    renderer.initTexture(map)
-   yield
-  }
- }
- let cancelPreload
- function preloadOffice(status,done){
-  if(!tools||disposed||cancelPreload)return done()
-  const work=warmOffice(status)
-  let id,retry,stopped=false
-  const idle=typeof window.requestIdleCallback==='function'
-  function schedule(){
-   // When the player has already chosen the case, use short foreground
-   // batches rather than waiting for spare time between every texture.
-   if(document.getElementById('shift-transition')){
-    retry=setTimeout(()=>step(),0)
-   }else id=idle?window.requestIdleCallback(step,{timeout:160}):setTimeout(step,32)
-  }
-  function step(deadline){
-   if(stopped||disposed||gpu.isContextLost())return done()
-   const phase=window.terminal?.latest?.[0]?.phase
-   if((phase&&phase!=='start')||document.hidden){
-    retry=setTimeout(schedule,500)
-    return
-   }
-   if(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<3){
-    schedule();return
-   }
-   try{
-    const start=performance.now()
-    do{
-     if(work.next().done){
-      performance.mark('office-preloaded')
-      done()
-      return
-     }
-    }while(performance.now()-start<4&&(!deadline||deadline.timeRemaining()>3))
-    schedule()
-   }catch(error){
-    console.warn('Office warm-up stopped',error)
-    done()
+   if(performance.now()-start>5){
+    await yieldTask()
+    start=performance.now()
    }
   }
-  cancelPreload=()=>{
-   stopped=true
-   clearTimeout(retry)
-   if(idle)window.cancelIdleCallback(id)
-   else clearTimeout(id)
-   work.return()
-  }
-  schedule()
+  performance.mark('office-preloaded')
  }
  let display
  return {
   traffic(){if(!document.hidden&&!still())passStart=performance.now()*.001},
-  preloadOffice,
+  buildRoom,warmOffice,
   async prepareDisplay(){
    const surface=document.createElement('canvas')
    surface.width=2000
@@ -792,7 +758,7 @@ export function createScene(canvas,screen,root=document.body){
   image.colorSpace=T.SRGBColorSpace
   image.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   const material=new T.ShaderMaterial({
-   uniforms:{image:{value:image},shine:{value:glass.map},roomProbe:{value:null},localMix:{value:0}},
+   uniforms:{image:{value:image},shine:{value:glass.map},roomProbe:{value:null},localMix:{value:0},glare:{value:.14}},
    vertexShader:`
     varying vec2 p;
     varying vec3 ray;
@@ -806,7 +772,7 @@ export function createScene(canvas,screen,root=document.body){
    fragmentShader:`
     uniform sampler2D image,shine;
     uniform samplerCube roomProbe;
-    uniform float localMix;
+    uniform float localMix,glare;
     varying vec3 ray;
     varying vec2 p;
     void main(){
@@ -819,11 +785,14 @@ export function createScene(canvas,screen,root=document.body){
       vec3 room=textureCube(roomProbe,normalize(ray+vec3((p-.5)*.23,0.)),1.7).rgb;
       reflection=mix(reflection,room,localMix*(.45+.24*dot(edge,edge)));
      }
-     gl_FragColor=vec4((pixel+.046*ghost)*scan*(1.-.21*dot(edge,edge))+.14*reflection,1.);
+     gl_FragColor=vec4((pixel+.046*ghost)*scan*(1.-.21*dot(edge,edge))+glare*min(reflection,vec3(.75)),1.);
      #include <colorspace_fragment>
     }`
   })
   material.onBeforeRender=()=>{
+   // The lit tube should still read as phosphor across the room.
+   // The separate, powered-off glass keeps its full reflections.
+   material.uniforms.glare.value=root.hasAttribute('data-walk')?.022:view==='title'?.05:.14
    material.uniforms.roomProbe.value=glass.envMap
    material.uniforms.localMix.value=glass.envMap&&qualityMode!=='Eco'?.8:0
   }
@@ -863,7 +832,6 @@ export function createScene(canvas,screen,root=document.body){
   if(next==='intro'){lastIntro=null;elapsed=0;zoom=0;screen.style.visibility='hidden'}
   view=next;from=zoom;start=performance.now()-(instant&&next!=='intro'?800:0);draw(performance.now())
  },dispose(){
-  cancelPreload?.()
   display?.tube.dispose()
   if(pendingFrame)gpu.deleteSync(pendingFrame)
   cancelAnimationFrame(liftFrame)

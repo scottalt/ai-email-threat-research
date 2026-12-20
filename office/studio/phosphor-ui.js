@@ -275,12 +275,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       wide = !wide
       scene.setView(wide ? 'title' : 'app', reduced)
     })
-    if(mystery&&phase==='start')key('STAND UP',781,41,159,44,()=>{
-      wide=true
-      pocket.hidden=true
-      scene.setView('title',true)
-      document.getElementById('walk-office')?.click()
-    },gold)
+    if(mystery&&phase==='start')key('STAND UP',781,41,159,44,standUp,gold)
     else if(phase==='start')key('CLASSIC VIEW',781,41,159,44,()=>action('classic'),muted)
     else key('READER', 781, 41, 159, 44, () => action('reader'), muted)
     rect(49, 96, 902, 2, '#437260')
@@ -523,7 +518,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     sync()
   }
   function activate(k) {
-    if (!crt.on || !k || document.querySelector('#paths,#office-wait[open],#shift-transition')) return
+    if (!crt.on || !k || document.getElementById('paths')) return
     clickFx()
     if(k.name!=='ASK SIGINT')clearTimeout(nudge)
     k.run()
@@ -635,13 +630,18 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       activate(k)
     }
   })
-  window.addEventListener('leave-seat',()=>{
+  function standUp(){
     if(!mystery||state?.phase!=='start')return
     caseView=0
     wide=true
-    scene.setView('title',true)
-    document.getElementById('walk-office')?.click()
-  })
+    pocket.hidden=true
+    scene.beginShift()
+    try{
+      scene.setView('title',true)
+      document.getElementById('walk-office')?.click()
+    }finally{scene.endShift()}
+  }
+  window.addEventListener('leave-seat',standUp)
   document.body.addEventListener('look-around',({detail})=>{
     if(!detail && wide && state?.phase==='start'){
       wide=false
@@ -659,7 +659,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     wide=false
     previous=''
     clearTimeout(nudge)
-    scene.setView('app',true)
+    if(!story)scene.setView('app',true)
     update(...window.terminal.latest)
   }, lead:()=>state?.phase==='start'?nextLead(state.progress):null, power: () => {tube.refresh();if(state)sync()} }
 }

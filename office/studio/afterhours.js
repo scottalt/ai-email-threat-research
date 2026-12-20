@@ -164,7 +164,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
   }
  }
  function open(id){
-  if(!still()&&active!==id)root.querySelector('canvas').animate([{filter:'blur(4px) brightness(.62)',scale:'1.06'},{filter:'none',scale:'1'}],{duration:390,easing:'ease-out'})
+  if(!still()&&active!==id&&active!=='office'&&id!=='office')root.querySelector('canvas').animate([{filter:'blur(4px) brightness(.62)',scale:'1.06'},{filter:'none',scale:'1'}],{duration:390,easing:'ease-out'})
   if(active==='office')annex?.close()
   settle();active=id;caption.textContent='';panel.hidden=!id
   tray.dataset.tool=id

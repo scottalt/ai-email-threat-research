@@ -2,7 +2,7 @@ import './paths.css'
 import {goal} from './journal.js'
 import {relay} from './relay.js'
 
-export function choosePath(){
+export function choosePath(ready){
  const box=document.createElement('dialog')
  box.id='paths'
  box.setAttribute('aria-labelledby','paths-title')
@@ -10,10 +10,15 @@ export function choosePath(){
  <h1 id="paths-title">THREAT <strong>TERMINAL</strong></h1>
  <p>Optional mystery</p>
  <button data-route="desk"><small>01 &nbsp; / &nbsp; AT THE DESK</small><b>Back to the terminal</b>Play without exploring. Your case progress stays saved.</button>
- <button data-route="story"><small>02 &nbsp; / &nbsp; CASE 06</small><b>${relay.closed?'Revisit the Mystery':relay.started?'Continue Mystery':'Play the Mystery'}</b>${relay.started?'Current objective &middot; '+goal():'Explore the office, investigate a forged email and finish a round to find M.'}</button>
+ <div id="case-options" aria-live="polite">Checking case progress...</div>`
+ const options=box.querySelector('#case-options')
+ Promise.resolve(ready).then(()=>{
+  if(!box.open)return
+  options.innerHTML=` <button data-route="story"><small>02 &nbsp; / &nbsp; CASE 06</small><b>${relay.closed?'Revisit the Mystery':relay.started?'Continue Mystery':'Play the Mystery'}</b>${relay.started?'Current objective &middot; '+goal():'Explore the office, investigate a forged email and finish a round to find M.'}</button>
  ${relay.started?'<button class="secondary" data-reset>New Mystery</button>':''}
  ${relay.legacy?'<button class="secondary" data-import>Import previous save from this browser</button>':''}
  <footer>${relay.synced?'Mystery saves to your account.':'Cloud unavailable. Progress saves on this device when possible.'}</footer>`
+ })
  document.body.append(box)
  box.oncancel=e=>{e.preventDefault();box.querySelector('[data-route=desk]').click()}
  box.showModal()
@@ -55,13 +60,7 @@ export function choosePath(){
   }
   if(!route)return
   box.onclick=null
-  const note=document.createElement('div')
-  note.id='shift-transition'
-  note.setAttribute('role','status')
-  note.textContent=route==='story'?'Entering the office...':'Connecting to the inbox...'
-  document.body.append(note)
   box.close();box.remove();document.body.dataset.route=route
-  // Present the selection before construction of the walkable room.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(route==='story')))
+  resolve(route==='story')
  })
 }
