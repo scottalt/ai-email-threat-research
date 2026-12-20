@@ -11,7 +11,7 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- for(const scenario of disabled ? ['disabled'] : ['phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : ['phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
   const mobile=scenario.startsWith('phone');
   const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
@@ -44,9 +44,35 @@ try {
     sessionStorage.setItem('p:fixture:sigint_spoke','1');
     document.cookie='sb-127-auth-token='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))+'; path=/play';
   });
-  const next=page.locator('.sigint-box').getByRole('button');
+  const next=page.locator('.sigint-box button:not([data-replay])');
   await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario==='phoneOffice'){
+     await page.goto(base+'/play?room=1&office=1');
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:60000});
+     const desk=()=>office.locator('[data-route=desk]').tap({timeout:60000});
+     const roundTrip=async()=>{
+       await tap('READER');
+       await page.getByText('Classic view',{exact:true}).tap();
+       await page.getByText('Back to office',{exact:true}).tap();
+     };
+     await desk();
+     await roundTrip();
+     await desk();
+     await tap('CHANGE SHIFT');
+     await desk();
+     await tap('START FREEPLAY   >');
+     await roundTrip();
+     await tap('2x LIKELY');
+     await tap('PHISHING');
+     await tap('NEXT MESSAGE   >');
+     assert.equal(deals.length,1);
+     assert.equal(checks.length,1);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    await page.goto(base+'/play'+(scenario==='classic'?'':mobile?'?room=1&phone=1':'?room=1'));
    if(['play','research','switch','loss'].includes(scenario)){
      if(scenario!=='play')await page.getByRole('button',{name:'Skip opening'}).click();

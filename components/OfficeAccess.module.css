@@ -1,0 +1,50 @@
+.desk {
+  --width: max(100vw, 177.778dvh, 1250px);
+  --c-primary:#abffd2; --c-secondary:#b1dacc; --c-muted:#91b9aa; --c-dark:#739e90; --c-accent:#ffd08b; --c-bg:transparent;
+  position:fixed; inset:0; height:100dvh; z-index:110; display:grid; place-items:center;
+  background:#07100f url('/office-night.jpg') center / var(--width) auto no-repeat;
+  font:15px/1.48 var(--font-geist-mono),monospace; color:var(--c-primary);
+}
+.screen {
+  position:relative; top:calc(var(--width) * -.051);
+  width:calc(var(--width) * .353); height:calc(var(--width) * .228);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#38705d transparent;
+  border-radius:9%; display:flex; background:repeating-linear-gradient(transparent 0 2px,#0002 2px 3px),radial-gradient(ellipse,#0b433888,#00120f33);
+  text-shadow:0 0 9px #68ffbb42;
+}
+.content {width:100%;max-width:550px; margin:auto; padding:18px 7%; overflow-wrap:anywhere}
+.content header {font: bold 12px monospace;letter-spacing:.1em;display:flex;align-items:center;color:#ffcf8f;margin-bottom:14px}
+.content header span {margin-right:auto;color:#a5cfbe}
+.content i {width:7px;height:7px;border-radius:50%;background:#ffc478;box-shadow:0 0 9px #ffa945;margin-right:8px}
+.content h1 {font:bold clamp(26px,2.5vw,46px)/.95 monospace;letter-spacing:-.04em;margin:0 0 14px;text-shadow:0 0 16px #79ffb557}
+.content h1:has(br) {font-size:clamp(36px,3.25vw,58px)}
+.content h1 span {color:#ffca80}
+.content p {font:15px/1.4 monospace;color:#ceeddf;margin:10px 0}
+.content button {min-height:40px;cursor:pointer;font: bold 14px monospace}
+.content button:disabled {opacity:.66;cursor:default}
+.content input:not([type=checkbox]) {font-size:16px;border:1px solid #659b88;background:#010e0c88;border-radius:4px;min-height:44px}
+.content button[type=submit],.content .start,.content label + button {
+  width:100%;background:#a4f3c4;color:#082d21;border:none;border-radius:4px;padding:12px;letter-spacing:.03em;
+  box-shadow:0 0 14px #50ffac22,inset 0 -3px #68b28c;
+}
+.start {margin-top:6px;display:flex;justify-content:space-between}
+.content button:hover:enabled {filter:brightness(1.18);text-decoration:underline}
+.content :focus-visible {outline:2px solid #ffd08b;outline-offset:2px}
+.content [role=status]:empty {display:none}
+.content form button[type=button]:not(:only-child) {margin:0 12px 0 0}
+.content .back {color:#ffd08b;display:block;margin:4px auto 0;font-size:13px}
+.content > div {border:none}
+@media(max-width:850px),(max-height:540px),(min-aspect-ratio: 5/2) {
+  .desk {background-size:cover;padding: max(env(safe-area-inset-top),12px) 12px max(env(safe-area-inset-bottom),12px)}
+  .screen {top:0;width:min(100%,470px);height:auto;max-height:calc(100dvh - 48px);background-color:#071917fa;
+    border-radius:24px;border:5px solid #29322f;box-shadow:0 0 0 3px #100f0d,0 12px 60px #000b,inset 0 0 34px #0008}
+  .content {padding:26px 6%}
+  .content h1:has(br) {font-size:clamp(34px,11vw,52px)}
+  .content header {font-size:11px}
+}
+
+.desk:has(input[autocomplete=one-time-code]) h1 {display:none}
+.content form:has(input[autocomplete=one-time-code]) > * {margin-block:5px}
+.content form:has(input[autocomplete=one-time-code]) button[type=button] {width:auto;min-height:36px}
+.content button[type=button]:disabled {cursor:default}
+:global(body):has(.desk) {overflow:hidden}

@@ -2,7 +2,8 @@
 
 import { RadioLine } from './RadioLine';
 
-import { roomRequested } from '@/lib/room-preview';
+import { OfficeAccess } from './OfficeAccess';
+import { officeRequested, roomRequested } from '@/lib/room-preview';
 import { CrtDisplay } from './RoomPilot';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import type { GameMode, PlayerBackground } from '@/lib/types';
@@ -62,8 +63,12 @@ const BOOT_LINES: { text: string; bright: boolean }[] = [
 
 export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic }: Props) {
   const crt = useContext(CrtDisplay);
+  const [offerOffice] = useState(() => {
+    if (process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1' || roomRequested()) return false;
+    try { return sessionStorage.getItem('tt.office.visited') === '1'; } catch { return false; }
+  });
   // bootSeen is per-tab, not per-player — use raw sessionStorage (no player scoping needed)
-  const bootSeen = (roomRequested() && new URLSearchParams(location.search).get('office') === '1') ||
+  const bootSeen = officeRequested() ||
     (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bootSeen') === '1');
   const [visibleCount, setVisibleCount] = useState(bootSeen ? BOOT_LINES.length : 0);
   // Handler greeting — different dialogue depending on player state
@@ -481,6 +486,62 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
   const canAccessDeadlock = researchCapped;
   const [questExpanded, setQuestExpanded] = useState(false);
 
+  const setup = signedIn && profile && !profile.displayName && (
+    <div ref={inlineAuthRef} className="anim-slide-down term-border bg-[var(--c-bg)]">
+      <div className="px-3 py-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[var(--c-secondary)] text-sm tracking-widest">SET_CALLSIGN</span>
+          <button onClick={async () => { await signOut(); setShowInlineAuth(false); }} aria-label="Cancel setup" className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)] p-1">✕</button>
+        </div>
+        <div className="text-[var(--c-secondary)] text-sm font-mono">Choose a callsign. Shown on the XP leaderboard. 1–20 characters.</div>
+        <form onSubmit={handleSetCallsign} className="space-y-2">
+          <input
+            ref={callsignInputRef}
+            type="text"
+            value={callsign}
+            onChange={(e) => { setCallsign(e.target.value); setCallsignError(''); }}
+            placeholder="ENTER CALLSIGN"
+            maxLength={20}
+            autoFocus
+            className="w-full bg-transparent border border-[color-mix(in_srgb,var(--c-primary)_30%,transparent)] text-[var(--c-primary)] font-mono text-sm px-2 py-1.5 placeholder:text-[var(--c-dark)] focus:outline-none focus:border-[color-mix(in_srgb,var(--c-primary)_70%,transparent)]"
+          />
+          <div ref={backgroundRef} className="space-y-1.5 pt-1">
+            <div className="text-[var(--c-secondary)] text-sm font-mono tracking-wider">BACKGROUND <span className="text-[var(--c-accent)]">*REQUIRED</span></div>
+            <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed opacity-70">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {BACKGROUND_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setBackground(background === opt.value ? null : opt.value)}
+                  className={`py-1.5 font-mono text-sm tracking-wider transition-all border ${
+                    background === opt.value
+                      ? 'text-[var(--c-primary)] border-[color-mix(in_srgb,var(--c-primary)_80%,transparent)] bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]'
+                      : 'text-[var(--c-secondary)] border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] hover:text-[var(--c-primary)] hover:border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {callsignError && <div className="text-[#ff3333] text-sm font-mono">{callsignError}</div>}
+          <button
+            type="submit"
+            disabled={callsignLoading}
+            className="w-full py-2.5 term-border text-[var(--c-primary)] font-mono font-bold text-sm tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          >
+            {callsignLoading ? '...' : '[ SET ]'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
+  if (officeRequested() && !profile?.displayName) {
+    return <OfficeAccess setup={setup} onSignIn={signInWithEmail} onVerifyCode={verifyOtp} />;
+  }
+
   return (
     <div className={`w-full px-4 pb-safe flex flex-col gap-6 ${showButton ? 'max-w-xl' : 'max-w-md'}`}>
       {/* Terminal boot animation — fades out after loading */}
@@ -547,6 +608,8 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
 
       {showButton && (
         <div data-room-menu="" className="anim-fade-in-up space-y-4">
+          {offerOffice && signedIn && profile?.displayName &&
+            <a className="block text-center py-3 term-border text-[var(--c-primary)] font-mono" href="/play?room=1&office=1">Back to office</a>}
           {!showHandlerGreeting && !sigintShowing && (
             <RadioLine text="SIGINT online. Oh, good. A human." />
           )}
@@ -642,57 +705,7 @@ export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic 
           )}
 
           {/* Callsign setup flow */}
-          {signedIn && profile && !profile.displayName && (
-            <div ref={inlineAuthRef} className="anim-slide-down term-border bg-[var(--c-bg)]">
-              <div className="px-3 py-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--c-secondary)] text-sm tracking-widest">SET_CALLSIGN</span>
-                  <button onClick={async () => { await signOut(); setShowInlineAuth(false); }} aria-label="Cancel setup" className="text-[var(--c-muted)] text-sm font-mono hover:text-[var(--c-secondary)] p-1">✕</button>
-                </div>
-                <div className="text-[var(--c-secondary)] text-sm font-mono">Choose a callsign. Shown on the XP leaderboard. 1–20 characters.</div>
-                <form onSubmit={handleSetCallsign} className="space-y-2">
-                  <input
-                    ref={callsignInputRef}
-                    type="text"
-                    value={callsign}
-                    onChange={(e) => { setCallsign(e.target.value); setCallsignError(''); }}
-                    placeholder="ENTER CALLSIGN"
-                    maxLength={20}
-                    autoFocus
-                    className="w-full bg-transparent border border-[color-mix(in_srgb,var(--c-primary)_30%,transparent)] text-[var(--c-primary)] font-mono text-sm px-2 py-1.5 placeholder:text-[var(--c-dark)] focus:outline-none focus:border-[color-mix(in_srgb,var(--c-primary)_70%,transparent)]"
-                  />
-                  <div ref={backgroundRef} className="space-y-1.5 pt-1">
-                    <div className="text-[var(--c-secondary)] text-sm font-mono tracking-wider">BACKGROUND <span className="text-[var(--c-accent)]">*REQUIRED</span></div>
-                    <div className="text-[var(--c-secondary)] text-sm font-mono leading-relaxed opacity-70">Required for research. Helps us understand how expertise affects detection accuracy. Not stored with any personal information.</div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {BACKGROUND_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setBackground(background === opt.value ? null : opt.value)}
-                          className={`py-1.5 font-mono text-sm tracking-wider transition-all border ${
-                            background === opt.value
-                              ? 'text-[var(--c-primary)] border-[color-mix(in_srgb,var(--c-primary)_80%,transparent)] bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]'
-                              : 'text-[var(--c-secondary)] border-[color-mix(in_srgb,var(--c-primary)_35%,transparent)] hover:text-[var(--c-primary)] hover:border-[color-mix(in_srgb,var(--c-primary)_50%,transparent)]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {callsignError && <div className="text-[#ff3333] text-sm font-mono">{callsignError}</div>}
-                  <button
-                    type="submit"
-                    disabled={callsignLoading}
-                    className="w-full py-2.5 term-border text-[var(--c-primary)] font-mono font-bold text-sm tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >
-                    {callsignLoading ? '...' : '[ SET ]'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
+          {setup}
 
           {/* ── Stage-based content (only for signed-in players with callsign) ── */}
           {signedIn && profile?.displayName && (() => {

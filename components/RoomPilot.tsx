@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { NAV_LINKS } from './NavBar';
 import { getCtx, isSfxEnabled } from '@/lib/sounds';
 import { ambience, switchSound } from '@/lib/room-ambience';
+import { officeRequested } from '@/lib/room-preview';
 import styles from './RoomPilot.module.css';
 
 type Receiver = { power: (on: boolean, level?: number) => void; wide: () => void; setRoom: (lit: boolean, voice: boolean) => void; focus: () => void; pulse: (beat: number) => void };
@@ -46,7 +47,24 @@ export function RoomPilot({ children }: {
   const panel = native && (frame?.mode === 'h2h' || frame?.mode === 'roguelike' || frame?.phase === 'daily_complete');
   const [large, setLarge] = useState(false);
   const [setting, setSetting] = useState(0);
-  const reader = useCallback(() => setNative(false), []);
+  const [inClassic, setInClassic] = useState(false);
+  const [resume, setResume] = useState<'desk' | 'story' | null>(null);
+  const previousShift = useRef<'desk' | 'story'>('desk');
+  const reader = useCallback(() => {
+    const host = game.current?.parentElement?.querySelector('iframe');
+    previousShift.current = host?.contentDocument?.body?.dataset.route === 'story' ? 'story' : 'desk';
+    setNative(false);
+  }, []);
+  const backToOffice = () => {
+    setInClassic(false);
+    cancelled.current = false;
+    active.current = true;
+    setSleeping(false);
+    setLarge(false);
+    setResume(atMenu ? null : previousShift.current);
+    setNative(true);
+    setStatus('phone');
+  };
   const turn = useCallback((value: number) => dial.current.turn?.(value), []);
   const [atMenu, setAtMenu] = useState(true);
   const [fallback, setFallback] = useState('');
@@ -129,6 +147,7 @@ export function RoomPilot({ children }: {
   }, [status, enter]);
 
   const classic = useCallback(() => {
+    setInClassic(true);
     cancelled.current = true;
     active.current = false;
     session.current?.abort();
@@ -156,6 +175,7 @@ export function RoomPilot({ children }: {
         && new URLSearchParams(location.search).get('office') === '1') {
       queueMicrotask(() => {
         if (cancelled.current) return;
+        try { sessionStorage.setItem('tt.office.visited', '1'); } catch {}
         setNative(true);
         enter();
       });
@@ -319,14 +339,19 @@ export function RoomPilot({ children }: {
         <div className={styles.glass} />
         <div className={styles.badge}><i /> TT-86 <span /> <b /></div>
       </div>}
-      {native && <Office frame={frame} confidence={setting} turn={turn} reader={reader} />}
+      {!native && status === 'off' && inClassic && (atMenu || officeRequested()) &&
+        <button type="button" className={styles.returnKey} onClick={() => {
+          if (officeRequested()) backToOffice();
+          else { setInClassic(false); cancelled.current = false; retry(n => n + 1); }
+        }}>Back to office</button>}
+      {native && <Office resume={resume} frame={frame} confidence={setting} turn={turn} reader={reader} />}
       <div ref={game} aria-hidden={(native && !study && !panel) || undefined} className={styles.game} inert={opening || sleeping}>
         {panel && <div className={styles.panelBar}>
           <b>{frame?.mode === 'h2h' ? 'PvP' : frame?.mode === 'daily' ? 'DAILY' : 'DEADLOCK'}</b>
           <button onClick={() => setLarge(!large)}>{large ? 'Back to office' : 'Enlarge'}</button>
         </div>}
         {!native && (full || status === 'ready') && <header className={styles.consoleBar}>
-          {status === 'phone' && atMenu && !matchMedia('(prefers-reduced-motion: reduce)').matches
+          {officeRequested() ? <button onClick={backToOffice}>Back to office</button> : status === 'phone' && atMenu && !matchMedia('(prefers-reduced-motion: reduce)').matches
             ? <button title={fallback || 'Reopen the office'} onClick={() => retry(n => n + 1)}>{fallback ? fallback + ' / Retry' : 'Open office'}</button>
             : <span>TT-86 <b>/</b> TERMINAL</span>}
           {status === 'ready' && !expanded && <button onClick={changeView}>{wide ? 'Zoom in' : 'Desk view'}</button>}

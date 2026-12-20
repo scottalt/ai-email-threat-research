@@ -657,10 +657,14 @@ if(entry){
  scene?.setHardware(false,1)
  scene?.resize()
 }
+const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
  scene.setView('title',true)
  loader.remove()
- mystery=await choosePath()
+ if(resumeShift==='story'||resumeShift==='desk'){
+  document.body.dataset.route=resumeShift
+  mystery=resumeShift==='story'
+ }else mystery=await choosePath()
  if(!mystery)firstShift=false
  else journal({speak,silence,endRadio,radioPanel,reduce:()=>s.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches,
   rustle(kind){
@@ -679,7 +683,7 @@ main.inert=false
 if(hosted)document.querySelector('canvas').addEventListener('webglcontextlost',()=>window.command?.('reader'))
 if(hosted&&!scene){
  loader.remove();window.command?.('reader')
-}else if(hosted&&!mystery){
+}else if(hosted&&(!mystery||resumeShift==='story')){
  loader.remove();title()
  if(!crt.on)power.click()
  act('enter')

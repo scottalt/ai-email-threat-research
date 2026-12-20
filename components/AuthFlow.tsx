@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 interface AuthFlowProps {
@@ -8,14 +8,35 @@ interface AuthFlowProps {
   onVerifyCode: (email: string, code: string) => Promise<{ error: string | null }>;
   onCancel: () => void;
   headless?: boolean;
+  office?: boolean;
 }
 
-export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }: AuthFlowProps) {
+export function AuthFlow({ onSignIn, onVerifyCode, onCancel, office = false, headless = false }: AuthFlowProps) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [state, setState] = useState<'idle' | 'loading' | 'needs-agreement' | 'sending' | 'sent' | 'verifying' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [wait, setWait] = useState(0);
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  async function resend() {
+    if (wait || state !== 'sent') return;
+    setState('sending');
+    setErrorMsg('');
+    setResent(false);
+    const { error } = await onSignIn(email);
+    if (error) setErrorMsg(error);
+    else { setCode(''); setResent(true); }
+    setWait(60);
+    setState('sent');
+  }
 
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,6 +45,7 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
     setErrorMsg('');
     const { error, existing } = await onSignIn(email);
     if (error) { setErrorMsg(error); setState('error'); return; }
+    if (office) { setWait(60); setResent(false); }
     if (existing) {
       // Returning user — skip agreement, OTP already sent
       try { localStorage.setItem('terms_agreed', '1'); } catch {}
@@ -42,6 +64,8 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
+    if (state !== 'sent') return;
+    setResent(false);
     const trimmed = code.trim();
     if (trimmed.length !== 6) { setErrorMsg('Enter the 6-digit code from your email'); return; }
     setState('verifying');
@@ -104,7 +128,7 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
   }
 
   // Step 3: Enter verification code
-  if (state === 'sent' || state === 'verifying') {
+  if (state === 'sent' || state === 'verifying' || state === 'sending') {
     const formContent = (
       <form onSubmit={handleVerify} className="space-y-3">
         <div className="text-[var(--c-primary)] text-sm font-mono font-bold">Code sent to {email}</div>
@@ -116,7 +140,7 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
         </div>
         <input
           type="text"
-          inputMode="numeric"
+          inputMode="numeric" autoComplete="one-time-code" aria-label="Verification code"
           pattern="\d{6}"
           maxLength={6}
           value={code}
@@ -128,13 +152,19 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
         {errorMsg && <div className="text-[#ff3333] text-sm font-mono">{errorMsg}</div>}
         <button
           type="submit"
-          disabled={state === 'verifying'}
+          disabled={state !== 'sent'}
           className="w-full py-3 term-border text-[var(--c-primary)] font-mono font-bold text-sm tracking-widest hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)] disabled:opacity-40"
         >
           {state === 'verifying' ? 'VERIFYING...' : '[ VERIFY ]'}
         </button>
+        {office && <>
+          <div role="status">{resent && 'New code sent. Use the latest email.'}</div>
+          <button type="button" onClick={resend} disabled={wait > 0 || state !== 'sent'}>
+            {state === 'sending' ? 'Sending...' : wait ? `Resend code in ${wait}s` : 'Resend code'}
+          </button>
+        </>}
         <button
-          type="button"
+          type="button" disabled={state !== 'sent'}
           onClick={() => { setState('idle'); setCode(''); setErrorMsg(''); }}
           className="w-full text-[var(--c-secondary)] text-xs font-mono hover:text-[var(--c-primary)] transition-colors"
         >
@@ -162,7 +192,7 @@ export function AuthFlow({ onSignIn, onVerifyCode, onCancel, headless = false }:
   const formContent = (
     <form onSubmit={handleEmailSubmit} className="space-y-3">
       <input
-        type="email"
+        type="email" autoComplete="email" aria-label="Email address"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="operator@terminal.sh"

@@ -294,7 +294,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       if(firstShift||details)briefing()
       else skyline()
       if(mystery&&!details&&!firstShift)key('QUEST LOG / INVENTORY',645,242,285,52,()=>window.dispatchEvent(new Event('case-notes')),green)
-      if(!details&&!firstShift)key('CHANGE SHIFT',645,304,285,52,()=>location.reload(),muted)
+      if(mystery&&!details&&!firstShift)key('CHANGE SHIFT',645,304,285,52,()=>location.replace('/office/index.html?host=1'),muted)
       if(mystery&&!details&&!firstShift&&relay.ending)key(relay.closed?'CASE 06 / CLOSED':'THE LAST CALL',645,117,285,52,()=>{caseView=relay.closed?8:6},gold)
       if(mystery&&!details&&!firstShift)key(relay.ending?'FINAL TAPE':relay.tape?'SHIFT LOG / TAPE':'SHIFT LOG / '+Math.min(30,state.progress)+' OF 30',645,181,285,52,()=>{caseView=4},ice)
       if(mystery&&!relay.ending&&!details&&!firstShift){
@@ -307,7 +307,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         const study=state.progress<30
         key(study?'RESEARCH MODE   >':'START FREEPLAY   >',52,421,595,77,()=>action(study?'study':'start'),green,true)
         key('ALL OPTIONS',663,421,284,77,()=>{firstShift=false})
-        key('CHANGE SHIFT',619,519,328,55,()=>location.reload(),muted)
+        key('CHANGE SHIFT',619,519,328,55,()=>location.replace('/office/index.html?host=1'),muted)
         key('QUEST LOG',52,519,235,55,()=>window.dispatchEvent(new Event('case-notes')))
         key('REPLAY SIGINT',298,519,308,55,()=>speak('M never signed out. Read the mail, set your confidence, then make your call.'))
         text('DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,muted,'center')
@@ -320,11 +320,11 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
           ['DAILY', 'daily', 20, gold],
           ['PVP', 'duel', 10, '#ffa6cf'],
           ['DEADLOCK', 'survival', 30, red],
-          ['READER', 'reader', 0, '#96def4'],
+          mystery ? ['READER', 'reader', 0, '#96def4'] : ['CHANGE SHIFT', 'shift', 0, '#96def4'],
         ]
         modes.forEach(([label,id,at,color],i)=>{
           const x = 52 + i*226
-          if(state.progress >= at) key(label,x,513,217,61,()=>action(id),color)
+          if(state.progress >= at) key(label,x,513,217,61,()=>id==='shift'?location.replace('/office/index.html?host=1'):action(id),color)
           else text(label+' / '+at,x+108,551,19,muted,'center',209)
         })
         text('DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,muted,'center')

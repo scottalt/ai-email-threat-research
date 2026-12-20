@@ -649,3 +649,13 @@ main:has(.pilot[data-pilot="ready"]) {height:100dvh; min-height:0; overflow:hidd
 .pilot[data-native][data-study] .game {display:contents!important;}
 .pilot[data-study] iframe {visibility:hidden;pointer-events:none;}
 :global(body):has(.pilot[data-study]) {overflow:auto;}
+
+.pilot > .returnKey {
+  position: sticky; top: 56px; z-index: 40; margin: 0 auto 12px; flex: none;
+  background:#102923; color:#aeffcf; padding:11px 21px; min-height:44px;
+  font:bold 14px monospace; border:1px solid #6baa8c; border-radius:6px;
+  box-shadow:inset 0 -3px #051811, 0 3px 12px #0005; cursor:pointer;
+}
+.returnKey::before {content:"\21b6"; margin-right:10px; color:#ffd18a}
+.returnKey:hover,.returnKey:focus-visible {background:#20513d}
+@media(max-width:1023px){.pilot > .returnKey{top:env(safe-area-inset-top,0px)}}

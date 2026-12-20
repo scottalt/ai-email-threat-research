@@ -29,7 +29,8 @@ type OfficeWindow = Window & {
 
 // The original office owns the camera and computer. The mounted Game is the
 // only owner of a deal, confidence timing, answers, checks and finalization.
-export function Office({ frame, confidence, turn, reader }: {
+export function Office({ frame, confidence, turn, reader, resume }: {
+  resume: 'desk' | 'story' | null;
   frame: DisplayFrame | null;
   confidence: number;
   turn: (value: number) => void;
@@ -117,6 +118,6 @@ export function Office({ frame, confidence, turn, reader }: {
       delete screen.command;
     };
   }, [frame, confidence, reader, turn]);
-  return <iframe ref={ref} src="/office/index.html?host=1" title="Threat Terminal office"
+  return <iframe ref={ref} src={resume ? '/office/index.html?host=1&resume=' + resume : '/office/index.html?host=1'} title="Threat Terminal office"
     style={{position:'fixed', inset:0, width:'100%', height:'100dvh', background:'#06100f', border:0, zIndex:120}} />;
 }
