@@ -46,7 +46,7 @@ test.describe('Freeplay Mode', () => {
       contextOptions: { reducedMotion: 'reduce' },
     });
 
-    test('Just Play completes and saves one Freeplay session', async ({ page }) => {
+    test('Default desk completes and saves one Freeplay session', async ({ page }) => {
       test.setTimeout(210_000);
       const response = await page.request.head('/office/index.html');
       test.skip(response.status() === 404, 'Office disabled for this deployment');
@@ -57,8 +57,9 @@ test.describe('Freeplay Mode', () => {
       await page.goto('/play?room=1&office=1');
       const office = page.frameLocator('iframe[title="Threat Terminal office"]');
       const tap = async (name: string) => office.getByRole('button', { name, exact: true }).tap({ timeout: 25_000 });
-      await expect(office.locator('[data-route=story]')).toBeVisible({ timeout: 80_000 });
-      await office.locator('[data-route=desk]').tap();
+      await expect(office.getByRole('button', { name: 'EXPLORE OFFICE', exact: true })).toBeVisible({ timeout: 80_000 });
+      await expect(office.locator('body')).toHaveAttribute('data-route', 'desk');
+      await expect(office.locator('#paths')).toHaveCount(0);
       // Reproduce a slow final answer without substituting any server response.
       let release!: () => void;
       const debrief = new Promise<void>(resolve => { release = resolve; });

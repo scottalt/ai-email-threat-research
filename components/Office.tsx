@@ -164,6 +164,10 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
     };
     screen.command = (action, value) => {
       if (action === 'reader') return reader();
+      if (action === 'classic' && frame?.phase === 'start') {
+        try { localStorage.setItem('tt.office.classic', '1'); } catch {}
+        return classic();
+      }
       if (action === 'audio' && frame) {
         try { localStorage.setItem('sfx_enabled', String(!frame.sound)); } catch {}
         window.dispatchEvent(new CustomEvent('sfx-change', { detail: !frame.sound }));
@@ -192,7 +196,7 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
       host.removeEventListener('load', loaded);
       delete screen.command;
     };
-  }, [frame, confidence, reader, turn]);
+  }, [frame, confidence, reader, turn, classic]);
   return <>
     {boot.amount < 100 && <OfficeBoot {...boot} skip={classic} />}
     <iframe data-office-room="" ref={ref} src={source} inert={access} aria-hidden={access || undefined} title="Threat Terminal office"

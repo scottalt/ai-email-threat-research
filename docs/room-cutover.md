@@ -1,10 +1,16 @@
 # Opt-in office for dev
 
-Open `/play?room=1&office=1` on the feat/room-cutover or dev Preview after signing in and creating a callsign. Plain `/play` stays Classic. The office has Just Play and Mystery. The original mounted game owns authentication, unlocks, scoring, sessions and submissions. Research uses its existing game UI. The office stores clue flags in this browser. Use isolated dev test accounts only. No schema changes.
+Open `/play?room=1&office=1` on the feat/room-cutover or dev Preview after signing in and creating a callsign. Plain `/play` stays Classic. The office opens at the terminal. Explore Office opens the optional case picker. Classic View is remembered in this browser until Back to office is selected. The original mounted game owns authentication, unlocks, scoring, sessions and submissions. Research uses its existing game UI. The office stores clue flags in this browser. Use isolated dev test accounts only. No schema changes.
 
 The build creates the same-origin office under `public/office` and the older desk renderer under `public/room` from `office/studio`. No fixture server or mock keys are bundled. Renderer licenses and texture credits are under `office/`. A clean production build leaves the pilot off. Revert the feature on dev for rollback. New visits without the two query parameters do not need the office. Avoid refreshing active rounds.
 
-Preview CI runs the existing game tests plus an authenticated Just Play Freeplay round, checking all ten answers and session completion against dev. Confirm the new test runs on the feature and dev previews. Test the first-person case separately, including a reload after picking up the printout, calling the directory, finishing a round, and making the final call. Do not use a live participant for testing.
+Preview CI runs the existing game tests plus an authenticated Freeplay round from the default desk, checking all ten answers and session completion against dev. Confirm the new test runs on the feature and dev previews. Test the first-person case separately, including a reload after picking up the printout, calling the directory, finishing a round, and making the final call. Do not use a live participant for testing.
+
+## Rollout
+
+Keep the office opt-in on Preview. Run `node scripts/room-smoke.mjs --entry` against the isolated local server before widening access. Verify first-time and returning player menus on a phone and desktop. Confirm that the research screen opens without a case request or an answer submission. Check that Classic View survives reload and that Back to office restores the desk.
+
+Before any wider rollout, review existing permitted aggregate counts of research starts and completions against comparable periods. Only compare menu abandonment if existing data supports it. No new research tracking or participant assignment is part of this pilot. If participation drops, pause expansion and direct new visits to plain `/play`. Let active rounds finish.
 
 ## Local builds
 

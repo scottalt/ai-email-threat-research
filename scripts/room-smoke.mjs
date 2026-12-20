@@ -11,14 +11,16 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
+ const entryScenarios = ['phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : [...modeScenarios,'phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice','phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
+ for(const scenario of disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','classic','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
   const login=scenario==='phoneAccess'||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
   const page=await browser.newPage({hasTouch:mobile,isMobile:mobile,reducedMotion:mobile?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
+  let mysteryRequests=0;
   let cloud={run:'initial',flags:0},offline=false;
   const gate=Promise.withResolvers();
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
@@ -39,6 +41,7 @@ try {
    if(!path.startsWith('/api/'))return route.continue();
    let json={};
    if(path==='/api/player/mystery'){
+    mysteryRequests++;
     assert.equal(req.headers()['x-office-owner'],'fixture');
     if(offline)return route.abort();
     if(req.method()==='POST'){
@@ -49,7 +52,7 @@ try {
     }
     return route.fulfill({json:cloud});
    }
-   if(path==='/api/player')json=['research','phoneResearch'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
+   if(path==='/api/player')json=['research','phoneResearch','phoneEntry','deskEntry'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
    if(path.includes('leaderboard'))json=[];
    if(path==='/api/cards/research'){deals.push('research');json=deck}
    if(path==='/api/cards/freeplay'){deals.push(url.searchParams.get('sessionId'));json=deck}
@@ -75,6 +78,23 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   if(!modes)await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario.endsWith('Entry')){
+     await page.goto(base+'/play?room=1&office=1');
+     const office=page.frameLocator('iframe[title="Threat Terminal office"]');
+     const primary=office.getByRole('button',{name:/RESEARCH MODE/});
+     await primary.waitFor({state:'attached',timeout:60000});
+     assert.equal(await office.locator('#paths,body[data-walk]').count(),0);
+     assert.equal(mysteryRequests,0);
+     assert.deepEqual(deals,[]);
+     if(mobile)await primary.tap();else await primary.press('Enter');
+     await page.getByText(/Training card [0-9]/).first().waitFor();
+     assert.deepEqual(deals,['research']);
+     assert.equal(mysteryRequests,0);
+     assert.deepEqual(checks,[]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    if(modes){
      await page.goto(base+'/play?room=1&office=1');
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
@@ -85,7 +105,7 @@ try {
        if(mobile)await key.tap();
        else await key.press('Enter');
      };
-     await office.locator('[data-route=desk]').click({timeout:60000});
+     await office.locator('body[data-route=desk]').waitFor({state:'attached',timeout:60000});
      await select('PVP');
      const panel=page.locator('[data-panel] > div:has([data-duel])');
      await panel.waitFor();
@@ -133,6 +153,7 @@ try {
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      const menu=office.locator('#paths');
      await page.goto(base+'/play?room=1&office=1');
+     await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap({timeout:60000});
      await menu.waitFor({timeout:60000});
      assert.equal(cloud.flags,0);
      await menu.locator('[data-import]').tap();
@@ -146,6 +167,7 @@ try {
      assert.equal(cloud.flags,131);
      await page.evaluate(()=>localStorage.clear());
      await page.reload();
+     await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap({timeout:60000});
      await menu.waitFor({timeout:60000});
      assert.match(await menu.innerText(),/Verify the message/i);
      await menu.locator('[data-reset]').tap();
@@ -189,20 +211,19 @@ try {
      await page.getByText(/Sign in or create/).tap();
      await page.getByLabel('Email address').fill('demo@example.invalid');
      await page.getByText(/SEND CODE/).tap();
-     // Waiting for the email is an opportunity to warm the room. There
-     // must be no player controls or story progress before choosing a shift.
-     const room=await page.locator('iframe[title="Threat Terminal office"]').elementHandle();
-     const frame=await room.contentFrame();
-     await frame.waitForFunction(()=>performance.getEntriesByName('office-preloaded').length>0,null,{timeout:30000});
+     // Sign-in must not wait for a mystery download.
+     assert.equal(mysteryRequests,0);
      assert.equal(await office.locator('body[data-walk], #operator').count(),0);
      assert.equal(await page.evaluate(()=>localStorage.getItem('tt.office.relay.1')),null);
      await page.getByLabel('Verification code').fill('123456');
      await page.getByText(/VERIFY/).tap();
-     await office.locator('#paths').waitFor();
+     await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
+     assert.equal(mysteryRequests,0);
      assert.equal(await office.locator('body').getAttribute('data-retained'),'yes');
      assert.deepEqual(deals,[]);
      if(scenario==='phoneMystery'){
-       await office.locator('[data-route=story]').tap();
+       await office.getByRole('button',{name:'EXPLORE OFFICE'}).tap();
+       await office.locator('[data-route=story]').tap({timeout:60000});
        await office.locator('body[data-walk]').waitFor({state:'attached'});
        await office.locator('#shift-transition').waitFor({state:'detached'});
        // Approach the scrap with the same gestures as a phone player.
@@ -230,9 +251,7 @@ try {
        await sheet.waitFor({state:'hidden'});
        await use.tap();
        await office.locator('#field-goal').waitFor();
-     }else{
-       await office.locator('[data-route=desk]').tap();
-       await office.getByRole('button',{name:/START FREEPLAY/}).waitFor();
+
      }
      assert.deepEqual(errors,[]);
      console.log('PASS',scenario);
@@ -248,10 +267,11 @@ try {
        await page.getByText('Classic view',{exact:true}).tap();
        await page.getByText('Back to office',{exact:true}).tap();
      };
-     await desk();
-     await roundTrip();
-     await desk();
-     await tap('CHANGE SHIFT');
+     await tap('CLASSIC VIEW');
+     await page.getByText('Back to office',{exact:true}).waitFor();
+     await page.reload();
+     await page.getByText('Back to office',{exact:true}).tap();
+     await tap('EXPLORE OFFICE');
      await desk();
      await tap('START FREEPLAY   >');
      await roundTrip();

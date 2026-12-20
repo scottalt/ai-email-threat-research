@@ -1,7 +1,8 @@
 import {relay,loadCase} from './relay.js'
 import {journal} from './journal.js'
 import {choosePath} from './paths.js'
-let mystery=true
+const exploreOffice = new URLSearchParams(location.search).get('explore') === '1'
+let mystery=false
 import {notice} from './companion.js'
 import {pauseMenu} from './pause.js'
 import {bootOffice} from './phosphor-ui.js'
@@ -658,7 +659,7 @@ try{
  progress('Calibrating the monitor',68)
  await paint()
  await scene.prepareDisplay()
- if(hosted&&!new URLSearchParams(location.search).has('resume')){
+ if(hosted&&exploreOffice){
   progress('Setting up the office',75)
   await new Promise(resolve=>{
    // A busy browser must still reach sign-in. Continue unfinished work
@@ -710,18 +711,18 @@ if(hosted&&scene&&new URLSearchParams(location.search).has('access')&&!window.te
 }
 const resumeShift = new URLSearchParams(location.search).get('resume')
 if(hosted&&scene){
- if(resumeShift!=='desk'){
+ if(resumeShift==='story'||exploreOffice){
   if(!window.terminal.latest)await new Promise(resolve=>window.addEventListener('office-frame',resolve,{once:true}))
   await loadCase(window.terminal.latest[0].owner)
  }
  scene.setView('title',true)
  loader.remove()
- if(resumeShift==='story'||resumeShift==='desk'){
-  document.body.dataset.route=resumeShift
-  mystery=resumeShift==='story'
- }else{
-  progress('Choose your shift',100)
+ if(exploreOffice){
+  progress('Office options',100)
   mystery=await choosePath()
+ }else{
+  mystery=resumeShift==='story'
+  document.body.dataset.route=mystery?'story':'desk'
  }
  scene.beginShift()
  firstShift=mystery&&!relay.briefed

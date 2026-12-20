@@ -57,6 +57,7 @@ export function RoomPilot({ children, access }: {
     setNative(false);
   }, []);
   const backToOffice = () => {
+    try { localStorage.removeItem('tt.office.classic'); } catch {}
     setInClassic(false);
     cancelled.current = false;
     active.current = true;
@@ -177,6 +178,9 @@ export function RoomPilot({ children, access }: {
       queueMicrotask(() => {
         if (cancelled.current) return;
         try { sessionStorage.setItem('tt.office.visited', '1'); } catch {}
+        try {
+          if (localStorage.getItem('tt.office.classic') === '1') return classic();
+        } catch {}
         setNative(true);
         enter();
       });
