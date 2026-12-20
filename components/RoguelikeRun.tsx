@@ -15,7 +15,7 @@ import { useSigint } from '@/lib/SigintContext';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
 import { playCorrect, playWrong, playFloorClear, playLifeLost } from '@/lib/sounds';
 import { getTimerDuration } from '@/lib/roguelike-gimmicks';
-import { GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
+import { SWEEP_REWARD, GIMMICK_DEFS, canWager, ROGUELIKE_FLOORS } from '@/lib/roguelike';
 import type { GimmickId, PerkId, CardModifier } from '@/lib/roguelike';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -35,6 +35,7 @@ interface RoguelikeCardAssignment {
 }
 
 interface FeedbackData {
+  sweepResult?: 'won' | 'missed' | null;
   wagerDelta: number;
   correct: boolean;
   isPhishing: boolean;
@@ -114,6 +115,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const [cardIndex, setCardIndex] = useState(0);
 
   // ── Shop state ──
+  const [sweepResult, setSweepResult] = useState<'won' | 'missed' | null>(null);
   const [shopPerks, setShopPerks] = useState<PerkId[]>([]);
   const [shopSynergies, setShopSynergies] = useState<Record<string, { name: string; description: string }>>({});
   const [nextGimmick, setNextGimmick] = useState<GimmickId | null>(null);
@@ -633,6 +635,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         }
       }
 
+      setSweepResult(data.sweepResult ?? null);
       setFeedbackData(data);
       setPendingAnswer(null);
       setPhase('feedback');
@@ -825,9 +828,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── Skip shop / advance to next floor ──
-  async function handleSkipShop() {
+  async function handleSkipShop(sweep: boolean) {
     if (!runId) return;
-    await advanceToNextFloor(runId);
+    await advanceToNextFloor(runId, sweep);
   }
 
   // ── Pause mission ──
@@ -905,10 +908,11 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── POST next-floor and either start next floor or finalize ──
-  async function advanceToNextFloor(id: string) {
+  async function advanceToNextFloor(id: string, sweep = false) {
     try {
-      const res = await fetch(`/api/roguelike/${id}/next-floor`, { method: 'POST' });
+      const res = await fetch(`/api/roguelike/${id}/next-floor${sweep ? '?contract=sweep' : ''}`, { method: 'POST' });
       if (!res.ok) {
+        if (phase === 'shop') throw new Error('Floor unavailable');
         const result = await finalizeRun(id);
         setResultData(result);
         setPhase('result');
@@ -949,6 +953,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       setFloorIntroGimmick(data.gimmick ?? null);
       setPhase('floor-intro');
     } catch (err) {
+      if (phase === 'shop') throw err;
       console.error('[RoguelikeRun] Next floor failed:', err);
       const result = await finalizeRun(id);
       setResultData(result);
@@ -1153,6 +1158,9 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           >
             FLOOR {floor + 1} CLEARED
           </p>
+          {sweepResult && <p className="text-sm text-[var(--c-secondary)]">
+            {sweepResult === 'won' ? `CLEAN SWEEP · +${SWEEP_REWARD} INTEL` : 'CLEAN SWEEP · STAKE LOST'}
+          </p>}
           <p className="text-sm text-[var(--c-secondary)] tabular-nums">
             SCORE: {score.toLocaleString()}
           </p>

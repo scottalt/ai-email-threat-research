@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PERK_DEFS, GIMMICK_DEFS } from '@/lib/roguelike';
+import { SWEEP_COST, SWEEP_REWARD, PERK_DEFS, GIMMICK_DEFS } from '@/lib/roguelike';
 import type { PerkId, GimmickId } from '@/lib/roguelike';
 import { playClick, playPerkBuy } from '@/lib/sounds';
 import { useSoundEnabled } from '@/lib/useSoundEnabled';
@@ -15,7 +15,7 @@ interface Props {
   sigintLine?: string;
   synergies?: Record<string, { name: string; description: string }>;
   onBuy: (perkId: PerkId) => Promise<void>;
-  onSkip: () => void;
+  onSkip: (sweep: boolean) => Promise<void>;
   onPause?: () => void;
 }
 
@@ -37,6 +37,10 @@ export function RoguelikePerkShop({
   // Absorb the 300ms ghost-click that mobile browsers synthesize from the
   // preceding "TAP TO CONTINUE" screen; otherwise the first real tap can land
   // on a button that's mid-mount and appear to do nothing.
+  const [sweep, setSweep] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState('');
+  const eligible = intel >= SWEEP_COST;
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setArmed(true), 250);
@@ -47,6 +51,7 @@ export function RoguelikePerkShop({
     if (!armed || buying || purchased) return;
     setBuying(perkId);
     try {
+      setSweep(false);
       await onBuy(perkId);
       if (soundEnabled) playPerkBuy();
       setPurchased(perkId);
@@ -124,7 +129,7 @@ export function RoguelikePerkShop({
           const canAfford = intel >= def.cost;
           const isBuying = buying === perkId;
           const isPurchased = purchased === perkId;
-          const isDisabled = !armed || !canAfford || !!buying || !!purchased;
+          const isDisabled = leaving || !armed || !canAfford || !!buying || !!purchased;
 
           return (
             <button
@@ -183,20 +188,38 @@ export function RoguelikePerkShop({
       </div>
 
       {/* Skip / Continue button */}
+      <label className="term-border flex items-center gap-3 p-3 text-xs text-[var(--c-secondary)]">
+        <input type="checkbox" checked={eligible && sweep} disabled={!armed || !eligible || leaving || !!buying}
+          onChange={e => setSweep(e.target.checked)} />
+        <span><strong className="block tracking-widest">CLEAN SWEEP · OPTIONAL</strong>
+          Stake {SWEEP_COST} Intel on the next floor. Get {SWEEP_REWARD} back for 5/5, zero for a miss.
+          {!eligible && ' Insufficient Intel.'}
+        </span>
+      </label>
+      {error && <p role="alert">{error}</p>}
       <button
-        onClick={() => { if (soundEnabled) playClick(); onSkip(); }}
+        disabled={!armed || leaving || !!buying}
+        onClick={async () => {
+          if (soundEnabled) playClick();
+          setLeaving(true);
+          setError('');
+          try { await onSkip(eligible && sweep); }
+          catch { setError('Could not start floor. Check your connection and retry.'); }
+          finally { setLeaving(false); }
+        }}
         className={`w-full py-3 px-6 text-sm tracking-widest active:scale-95 transition-all ${
           purchased
             ? 'term-border-bright text-[var(--c-primary)] font-bold hover:bg-[color-mix(in_srgb,var(--c-primary)_8%,transparent)]'
             : 'term-border text-[var(--c-secondary)] hover:text-[var(--c-primary)] hover:bg-[color-mix(in_srgb,var(--c-primary)_5%,transparent)]'
         }`}
       >
-        {purchased ? '[ NEXT FLOOR ]' : '[ SKIP — SAVE INTEL ]'}
+        {leaving ? 'CONNECTING…' : eligible && sweep ? `[ STAKE ${SWEEP_COST} · NEXT FLOOR ]` : purchased ? '[ NEXT FLOOR ]' : '[ SKIP — SAVE INTEL ]'}
       </button>
 
       {/* Pause mission */}
       {onPause && (
         <button
+          disabled={leaving || !!buying}
           onClick={() => { if (soundEnabled) playClick(); onPause(); }}
           className="text-xs text-[var(--c-muted)] hover:text-[var(--c-secondary)] tracking-widest text-center pt-1 transition-colors"
         >

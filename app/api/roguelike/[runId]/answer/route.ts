@@ -13,6 +13,7 @@ import {
   INTEL_STREAK_BONUS,
   INTEL_STREAK_MIN,
   INTEL_FLOOR_CLEAR,
+  SWEEP_REWARD,
   INTEL_WRONG,
   INTEL_WAGER_MULTIPLIER,
   INTEL_WAGER_OPTIONS,
@@ -249,6 +250,8 @@ export async function POST(
     let newStatus: RoguelikeRunState['status'] = state.status;
     let newFloorsCleared = state.floorsCleared;
     let newIntelFinal = newIntel;
+    const sweepWon = state.cleanSweep && floorComplete &&
+      newCardHistory.slice(-ROGUELIKE_CARDS_PER_FLOOR).every(entry => typeof entry !== 'string' && entry.correct);
 
     let finalLives = newLives;
 
@@ -257,7 +260,7 @@ export async function POST(
     } else if (floorComplete) {
       // Floor completed — award floor clear intel bonus
       const floorClearBonus = INTEL_FLOOR_CLEAR[Math.min(state.currentFloor, INTEL_FLOOR_CLEAR.length - 1)] ?? 10;
-      newIntelFinal = newIntel + floorClearBonus;
+      newIntelFinal = newIntel + floorClearBonus + (sweepWon ? SWEEP_REWARD : 0);
       newFloorsCleared = state.floorsCleared + 1;
 
       // FIELD_MEDIC upgrade: heal 1 life on floor clear (if below max)
@@ -303,6 +306,7 @@ export async function POST(
       cardScore,
       lives: finalLives,
       intel: newIntelFinal,
+      sweepResult: state.cleanSweep && floorComplete ? (sweepWon ? "won" : "missed") : null,
       wagerDelta,
       score: newScore,
       streak: newStreak,

@@ -5,6 +5,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase';
 import { redis } from '@/lib/redis';
 import {
   type RoguelikeRunState,
+  SWEEP_COST,
   ROGUELIKE_CARDS_PER_FLOOR,
   ROGUELIKE_SESSION_TTL,
 } from '@/lib/roguelike';
@@ -26,7 +27,7 @@ async function loadState(runId: string): Promise<RoguelikeRunState | null> {
 
 // POST /api/roguelike/[runId]/next-floor — Advance to the next floor
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ runId: string }> },
 ) {
   const { runId } = await params;
@@ -81,6 +82,10 @@ export async function POST(
     }
 
     // ── Fetch card pool from DB ──
+    const cleanSweep = req.nextUrl.searchParams.get('contract') === 'sweep';
+    if (cleanSweep && state.intel < SWEEP_COST) {
+      return NextResponse.json({ error: 'Insufficient Intel for Clean Sweep.' }, { status: 400 });
+    }
     const admin = getSupabaseAdminClient();
     let { data: dbRows } = await admin
       .from('cards_generated')
@@ -139,6 +144,8 @@ export async function POST(
     let updatedState: RoguelikeRunState = {
       ...state,
       currentFloor: nextFloor,
+      cleanSweep,
+      intel: state.intel - (cleanSweep ? SWEEP_COST : 0),
       currentFloorCardIds: nextFloorCardIds,
       currentCardIndex: 0,
       currentGimmick: nextGimmick,

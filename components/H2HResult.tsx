@@ -14,6 +14,22 @@ import { usePlayer } from '@/lib/usePlayer';
 import { useSigint } from '@/lib/SigintContext';
 import { getRandomToxicLoss } from '@/lib/toxic-sigint';
 
+interface MatchAnswer {
+  playerId: string;
+  cardIndex: number;
+  correct: boolean;
+  userAnswer: 'phishing' | 'legit';
+  timeFromRenderMs: number | null;
+}
+
+function Decision({ answer }: { answer?: MatchAnswer }) {
+  if (!answer) return <span aria-label="No answer">—</span>;
+  return <span className={answer.correct ? 'text-[var(--c-primary)]' : 'text-[#ff5959]'}>
+    {answer.correct ? '✓' : '✗'} {answer.userAnswer === 'phishing' ? 'Phish' : 'Legit'}
+    {typeof answer.timeFromRenderMs === 'number' && <small className="block tabular-nums">{(answer.timeFromRenderMs / 1000).toFixed(2)}s</small>}
+  </span>;
+}
+
 interface Props {
   matchId: string;
   playerId: string;
@@ -82,8 +98,8 @@ export function H2HResult({
   const { profile, refreshProfile } = usePlayer();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [reviewCards, setReviewCards] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [myAnswers, setMyAnswers] = useState<any[]>([]);
+  const [myAnswers, setMyAnswers] = useState<MatchAnswer[]>([]);
+  const [theirAnswers, setTheirAnswers] = useState<MatchAnswer[]>([]);
 
   const { soundEnabled } = useSoundEnabled();
   const { triggerSigint, triggerCustom } = useSigint();
@@ -178,7 +194,7 @@ export function H2HResult({
           const oppTimeMs = isP1 ? m.player2TimeMs : m.player1TimeMs;
           const oppId = isP1 ? m.player2Id : m.player1Id;
           // A slower opponent can still have a perfect record when the race ends.
-          const answers: { playerId: string; cardIndex: number; correct: boolean }[] = data.answers ?? [];
+          const answers: MatchAnswer[] = data.answers ?? [];
           const missed = answers.find(a => a.playerId === playerId && a.correct === false);
           const opponentMissed = answers.some(a => a.playerId === oppId && a.correct === false);
           const won = (m.winnerId ?? winnerId) === playerId;
@@ -222,11 +238,8 @@ export function H2HResult({
 
           // Store review cards and player's answers
           if (data.reviewCards) setReviewCards(data.reviewCards);
-          const playerAnswers = (data.answers ?? []).filter(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (a: any) => a.playerId === playerId
-          );
-          setMyAnswers(playerAnswers);
+          setMyAnswers(answers.filter(a => a.playerId === playerId));
+          setTheirAnswers(answers.filter(a => a.playerId === oppId));
         }
 
         if (statsRes.ok) {
@@ -494,6 +507,24 @@ export function H2HResult({
         );
       })()}
 
+      {!isBot && (myAnswers.length > 0 || theirAnswers.length > 0) && (
+        <details className="w-full term-border p-3 text-xs font-mono">
+          <summary className="cursor-pointer tracking-widest text-[var(--c-secondary)]">MATCH REPLAY</summary>
+          <table className="w-full table-fixed text-center mt-3">
+            <thead><tr><th className="w-12">Card</th><th>You</th><th className="truncate">{matchData?.oppName || 'Rival'}</th></tr></thead>
+            <tbody>{Array.from({ length: H2H_CARDS_PER_MATCH }, (_, i) => {
+              const mine = myAnswers.find(a => a.cardIndex === i);
+              const theirs = theirAnswers.find(a => a.cardIndex === i);
+              if (!mine && !theirs) return null;
+              return <tr key={i} className="border-t border-current/20">
+                <th scope="row" className="py-2">{i + 1}</th>
+                <td><Decision answer={mine} /></td><td><Decision answer={theirs} /></td>
+              </tr>;
+            })}</tbody>
+          </table>
+          <p className="text-[var(--c-muted)] mt-2">Time from card display. A dash means no recorded answer.</p>
+        </details>
+      )}
       {/* Review cards */}
       {reviewCards.length > 0 && (
         <div className="w-full">
