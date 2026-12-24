@@ -229,6 +229,7 @@ export function createScene(canvas,screen,root=document.body){
  key.shadow.bias=-.0002
  key.shadow.radius=3
  const spill=put(new T.PointLight(0xffc389,8,5),-3.3,1.1,2.1)
+ const carColor=new T.Color(0xffdea8)
  const skyFill=put(new T.PointLight(0x8bcaff,40,10),3.6,2.8,-.8)
  const moon=put(new T.DirectionalLight(0xbdeaff,.8),4,5,6)
  const bounce=put(new T.PointLight(0xffa469,4,4),-3.28,-1.11,.48)
@@ -372,7 +373,14 @@ export function createScene(canvas,screen,root=document.body){
  const passing=mesh(new T.PlaneGeometry(8,5.5),new T.MeshBasicMaterial({map:cast,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,desk+.015,1.78)
  passing.rotation.set(-Math.PI/2,.0,-.44)
  passing.visible=false
- let passStart=-Infinity
+ let passStart=-Infinity,nextPass=null
+ let quietUntil=0
+ // Sign-in lives in the same-origin host. Never read the form values.
+ if(window.parent!==window&&location.search.includes('access')&&document.referrer.startsWith(location.origin+'/')){
+  window.parent.addEventListener('input',()=>{
+   if(view==='access')quietUntil=performance.now()+650
+  },{capture:true,signal:pressEvents.signal})
+ }
  const air=atmosphere({scene,cup,texture,mesh,desk})
  const disk=diskettes({put,mesh,mat,texture,desk,box,black,finish,shadow})
  shadow(0,2.61,5.9,2.1)
@@ -489,14 +497,25 @@ export function createScene(canvas,screen,root=document.body){
    camera.rotation.x=-.00032*Math.sin(time*1.35)
   }
   const drift=.045*Math.sin(.127*time)+.029*Math.sin(.237*time)
+  // A passing car sweeps the desk even before the player stands up.
+  if(time>0&&view!=='intro'&&!root.hasAttribute('data-walk')){
+   nextPass??=time+2
+   if(time>=nextPass){
+    if(time-passStart>9)passStart=time
+    nextPass=time+15+Math.random()*24
+   }
+  }
   const u=(time-passStart)/6
-  const crossing=u>0&&u<1&&!still()&&root.hasAttribute('data-walk')&&qualityMode!=='Eco'
+  const crossing=u>0&&u<1&&!still()&&qualityMode!=='Eco'
   const beam=crossing?Math.sin(Math.PI*u)**2*(.14+.86*opening):0
   passing.visible=beam>.001
   passing.material.opacity=beam*.25
   if(crossing)passing.position.x=-7+15*u
   skyFill.position.x=3.6+(crossing?(u-.5)*9*beam:0)
   skyFill.intensity=12+28*opening*(1+drift)+beam*24
+  // Reuse the window light so the beam travels over curved surfaces too.
+  skyFill.color.setHex(0x8bcaff).lerp(carColor,beam*.72)
+  bounce.intensity=lit?1.65+.38*beam:0
   const strike=weatherClock(time,!still()&&!document.hidden&&view!=='intro')
   const light=strike.light*(.055+.945*opening)
   if(light>.26&&lightning.intensity<.16&&!still()){
@@ -515,20 +534,22 @@ export function createScene(canvas,screen,root=document.body){
   strike.day=Math.max(0,Math.cos((local.getHours()+local.getMinutes()/60-13)*Math.PI/13))
   bands.position.z=1.74+opening*.5+.027*Math.sin(time*.47)
   bands.material.opacity=(1-opening)*(.065+.052*strike.day+.38*strike.light)
-  skylight.intensity=(root.hasAttribute("data-walk")?.36:.62)+.105*strike.day+light*1.52
+  skylight.intensity=(root.hasAttribute("data-walk")?.36:.62)+.105*strike.day+light*1.52+opening*(drift+.13*beam)
   skyFill.intensity+=light*65
   strike.focus=view==='intro'?introFocus:1+zoom
-  const sheen=(.045*opening+light*.19).toFixed(2)
+  const sheen=(opening*(.045+drift*.18)+beam*.06+light*.19).toFixed(2)
   if(screen.style.getPropertyValue('--sheen')!==sheen)screen.style.setProperty('--sheen',sheen)
   rain(time,w/h,strike)
  }
  let slow=0,stable=0,adaptive=(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4) ? .7 : 1,lastWalkFrame=-Infinity
  function weather(now){
   if(document.hidden||root.hasAttribute('data-paused')||still()||root.classList.contains('flat'))return
-  if(!switching&&!document.getElementById('paths')&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=50)){
+  const idle=view==='access'||!!document.getElementById('paths')
+  const interval=idle?(w<h?125:83):50
+  if(!switching&&now>=quietUntil&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=interval)){
    // Keep a stable cadence on panels whose refresh period does not divide 50ms.
    const elapsed=now-lastRain
-   if(qualityMode==='Auto'&&elapsed>45&&elapsed<500){
+   if(!idle&&qualityMode==='Auto'&&elapsed>45&&elapsed<500){
     slow=elapsed>97?slow+1:Math.max(0,slow-1)
     stable=elapsed<69?stable+1:0
     if(slow>22||stable>340){
@@ -539,7 +560,7 @@ export function createScene(canvas,screen,root=document.body){
     }
    }
    mouseDirty=false
-   lastRain=elapsed>=50?now-elapsed%50:now;outside(now*.001);paintRoom()
+   lastRain=elapsed>=interval?now-elapsed%interval:now;outside(now*.001);paintRoom()
   }
   frame=requestAnimationFrame(weather)
  }
@@ -614,9 +635,7 @@ export function createScene(canvas,screen,root=document.body){
   }
   if(t<1)frame=requestAnimationFrame(draw)
   else if(intro){view='title';from=zoom;start=now-800;root.dispatchEvent(new Event('studio-ready',{bubbles:true}))}
-  // The sign-in form is live HTML. Keep its backdrop still until the
-  // next resize or view change instead of rendering weather behind it.
-  else if(view!=='access'&&!still())frame=requestAnimationFrame(weather)
+  else if(!still())frame=requestAnimationFrame(weather)
  }
  function autoRatio(){
   const compact=w/h<.94||Math.min(w,h)<540

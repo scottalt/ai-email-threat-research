@@ -1,5 +1,5 @@
 ﻿#loader{position:fixed;inset:0;z-index:10;background:#070f10;color:#f4f0d8;display:grid;place-items:center;overflow:auto;isolation:isolate}
-#loader:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,#06120f33 0 1px,transparent 1px 4px),radial-gradient(ellipse at center,#15302b,transparent 70%);pointer-events:none}
+#loader:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#15302b,transparent 70%);pointer-events:none}
 #loader .startup{width:min(78vw,360px);text-align:center;padding:24px 0}
 .startup svg,.station svg{width:84px;margin:0 auto 24px;color:var(--g)}
 .startup strong{font-size:clamp(18px,5vw,27px);letter-spacing:.11em}

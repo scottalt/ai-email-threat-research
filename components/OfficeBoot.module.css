@@ -20,3 +20,11 @@
 .boot button:hover,.boot button:focus-visible { color:#fff }
 @keyframes blink { 50% { opacity:0 } }
 @media (prefers-reduced-motion:reduce) { .boot p::after { animation:none } .track i { transition:none } }
+
+@media (prefers-reduced-motion:no-preference) {
+  .boot strong {animation:resolveTitle .55s ease-out both}
+  .track {position:relative;overflow:hidden}
+  .track::after {content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,#d3ffe87a,transparent 68%);animation:trace 1.8s linear infinite}
+}
+@keyframes resolveTitle {from {opacity:.25;transform:translateY(6px);letter-spacing:.02em}}
+@keyframes trace {from {transform:translateX(-75%)} to {transform:translateX(75%)}}
