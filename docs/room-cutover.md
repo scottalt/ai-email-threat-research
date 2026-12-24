@@ -60,3 +60,19 @@ Run node --test scripts/room-build.test.mjs scripts/office-release.test.mjs for 
 Before widening access, verify the remote switch on an isolated preview, then test on physical iOS Safari and Android Chrome. Check first visit, email verification, returning saves across devices, collecting both clues from scratch, audio controls, reduced motion, keyboard navigation and a full Daily and Expert round. Use two dedicated tester accounts for a real PvP match and verify Deadlock rewards, XP, achievements, leaderboard and reconnect against the dev services. Do not enroll testers as research participants.
 
 After separate production approval and a release that explicitly permits the office, start at 0 with the control enabled. Rehearse rollback, then consider 5, 25 and 100 percent after reviewing each stage. Use existing error logs and permitted aggregate counts of starts and completions. Stop expansion for access failures, lost progress, unexpected research changes or significant regressions against the previous baseline. Return the percentage to 0 for affected new visits and let existing rounds finish. Keep the previous deployment available.
+
+### Rehearse the remote control locally
+
+Use a clean preview build with the dummy browser credentials above. Set OFFICE_REMOTE_ROLLOUT=1, SUPABASE_URL=http://127.0.0.1:48330 and SUPABASE_SERVICE_ROLE_KEY=local-only at build and runtime. Serve on 127.0.0.1 port 48329. Run `node scripts/office-rollback.mjs` in another terminal. It serves only the loopback settings fixture, checks both sides of the 5% boundary, rollback with an open tab, service failure and restored entry with 150 ms latency and 3 Mbps download. An actual remote setting change requires separate authorization.
+
+Preview CI also exercises two disposable dev players, a second sign-in, stale case saves, an unrated lobby handshake and a Deadlock checkpoint. It cancels before any rated play and abandons the test run after verifying recovery. It does not certify ranked results, rewards, cross-device rendering or a production migration.
+
+### Tester handoff
+
+Use a dev-only account. Test on iOS Safari, Android Chrome and desktop. Record the build, device, browser, approximate connection, time to usable sign-in, and the first action that felt slow or failed. Exclude codes, email addresses, session links and participant details.
+
+1. Open the desk, play Freeplay, resize or rotate mid-round and confirm one result. Try Classic and return to the desk.
+2. Open a new mystery, find the printout and directory, and sign in on another device. Check the notebook before continuing. Verify the message, finish a Freeplay round and resolve the final call.
+3. Play against a consenting tester, check that both see the same outcome and compare progress after reconnecting. Pause Deadlock at a shop, reopen it on a second device and check inventory, score and floor.
+4. Verify Daily and Expert, progress, achievements and leaderboards. Avoid Research Mode during tester sessions.
+5. Review feedback after 48?72 hours. A 24-hour deployment share needs renewal for subsequent days. Record failures and retest fixes before any production decision.

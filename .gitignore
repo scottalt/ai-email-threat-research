@@ -79,3 +79,5 @@ temp-seed-*.sql
 supabase/seed.sql
 data/cards.ts
 data/expert-cards.ts
+
+/office/studio/materials/compact/

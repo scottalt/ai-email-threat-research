@@ -3,11 +3,6 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.TEST_SUPABASE_URL!;
 const serviceKey = process.env.TEST_SUPABASE_SERVICE_KEY!;
 
-// Auth client — used for admin auth ops (verifyOtp taints the session, so keep it separate)
-const authAdmin = createClient(supabaseUrl, serviceKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
-
 // Data client — always uses service_role key, never tainted by user sessions
 const dataAdmin = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -34,6 +29,10 @@ interface TestUser {
  * Uses admin API — no OTP needed.
  */
 export async function ensureTestUser(email: string): Promise<TestUser> {
+  // verifyOtp attaches a session. Keep it isolated even with two test players.
+  const authAdmin = createClient(supabaseUrl, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
   // Try to create the user — if they already exist, look them up instead.
   // This avoids the listUsers() pagination bug (default page size = 50)
   // that caused "already registered" errors when the auth table grew.

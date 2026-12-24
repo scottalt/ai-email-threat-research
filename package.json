@@ -38,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "openai": "^6.25.0",
+    "sharp": "0.34.5",
     "supabase": "^2.78.1",
     "tailwindcss": "^4",
     "three": "0.187.0",

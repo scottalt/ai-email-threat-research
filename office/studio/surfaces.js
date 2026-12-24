@@ -5,17 +5,20 @@ import studio from './materials/studio_small_08-hdri.hdr?url'
 // Local CC0 scans from polyhaven.com. Match the rotation of the normal map
 // with the grain and use a low fill so the desk lamp still defines the room.
 const maps=import.meta.glob('./materials/*-*.jpg',{eager:true,query:'?url',import:'default'})
+const compact=import.meta.glob('./materials/compact/*.webp',{eager:true,query:'?url',import:'default'})
+export const limited=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType)
 const detail=import.meta.glob('./materials/*-*.webp',{eager:true,query:'?url',import:'default'})
 const bakes=import.meta.glob('./materials/bounce-*.png',{eager:true,query:'?url',import:'default'})
 export function surfaces(scene,refresh){
  const manager=new T.LoadingManager(refresh)
  const loader=new T.TextureLoader(manager)
  const textures=[]
- const high=innerWidth>=800 && (navigator.deviceMemory||8)>=4
+ const high=!limited && innerWidth>=800 && (navigator.deviceMemory||8)>=4
  function material(name,x,y,strength,rotation=0){
   const m={normalScale:new T.Vector2(strength,strength)}
   for(const [suffix,key] of [['Diffuse','map'],['nor_gl','normalMap'],['Rough','roughnessMap']]){
-   const url=(high&&detail['./materials/'+name+'-'+suffix+'.webp'])||maps['./materials/'+name+'-'+suffix+'.jpg']
+   const file=name+'-'+suffix
+   const url=(high?detail['./materials/'+file+'.webp']:compact['./materials/compact/'+file+'.webp'])||maps['./materials/'+file+'.jpg']
    if(!url)continue
    const t=loader.load(url)
    textures.push(t)
@@ -45,7 +48,9 @@ export function surfaces(scene,refresh){
   return plaster??=high?material('Plaster007',1.85,1.08,.55):paintedWall()
  }
  scene.environmentIntensity=.16
- const env=new HDRLoader(manager).load(studio,t=>{t.mapping=T.EquirectangularReflectionMapping;scene.environment=t})
+ // Keep the modeled lamp and window lights on constrained connections.
+ // Avoid holding the login screen behind the 1.5 MB studio reflection map.
+ const env=limited?null:new HDRLoader(manager).load(studio,t=>{t.mapping=T.EquirectangularReflectionMapping;scene.environment=t})
  const city=loader.load(new URL('./materials/manhattan.jpg',import.meta.url).href)
  city.colorSpace=T.SRGBColorSpace
  textures.push(city)
@@ -59,5 +64,5 @@ export function surfaces(scene,refresh){
   wall:material('grey_plaster_02',5,3,.56),
   leather:material('brown_leather',1,1,.54),
   alloy:material('metal_plate_02',1.3,1,.22),
-  dispose(){env.dispose();textures.forEach(t=>t.dispose())}}
+  dispose(){env?.dispose();textures.forEach(t=>t.dispose())}}
 }

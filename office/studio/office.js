@@ -1,3 +1,4 @@
+import {limited} from './surfaces.js'
 import {nightShift} from './night-shift.js'
 import {relay,evidence} from './relay.js'
 import {rackParts} from './rack.js'
@@ -1128,7 +1129,7 @@ export function* buildOffice({
   yield
   const chair=deskChair(C,texture,finish)
   let disposed=false
-  if(quality()!=='Eco'&&!navigator.connection?.saveData){
+  if(quality()!=='Eco'&&!limited){
     import('./archive-props.js').then(({furnish})=>{
       if(!disposed)furnish({cabinet:re,room:C,desk,fine,shade:k,disposed:()=>disposed,
         ready:()=>{if(on)refresh(true)}})
