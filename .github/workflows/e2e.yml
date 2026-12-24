@@ -66,6 +66,7 @@ jobs:
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/results.xml
           BASE_URL: ${{ github.event.deployment_status.target_url }}
+          OFFICE_DEV_VALIDATION: ${{ github.event.deployment.environment == 'Preview' || github.event.deployment_status.environment == 'Preview' }}
           TEST_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
           TEST_SUPABASE_SERVICE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
