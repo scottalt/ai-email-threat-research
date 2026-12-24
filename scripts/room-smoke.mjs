@@ -393,6 +393,9 @@ try {
      if(scenario.endsWith('Access')){
        await page.evaluate(()=>{
          window.gaps=[];
+         window.typingFrames=[];
+         const room=document.querySelector('[data-office-room]').contentWindow;
+         document.addEventListener('input',()=>window.typingFrames.push(room.roomFrames));
          let last=performance.now();
          function frame(){
            const now=performance.now();
@@ -404,6 +407,9 @@ try {
        });
        await email.pressSequentially('demo@example.invalid',{delay:60});
        await expect(email).toHaveValue('demo@example.invalid');
+       const rendered=await page.evaluate(()=>window.typingFrames.at(-1)-window.typingFrames[0]);
+       console.log(scenario,'room frames during typing',rendered);
+       assert.ok(rendered>=2,'Office stopped rendering during continuous typing');
        console.log(scenario,'longest frame gap while typing (ms)',await page.evaluate(()=>Math.round(Math.max(...window.gaps))));
        assert.equal(await office.locator('body').evaluate(()=>performance.getEntriesByName('office-preloaded').length),1);
      }else await email.fill('demo@example.invalid');

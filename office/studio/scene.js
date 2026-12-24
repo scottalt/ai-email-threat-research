@@ -374,13 +374,6 @@ export function createScene(canvas,screen,root=document.body){
  passing.rotation.set(-Math.PI/2,.0,-.44)
  passing.visible=false
  let passStart=-Infinity,nextPass=null
- let quietUntil=0
- // Sign-in lives in the same-origin host. Never read the form values.
- if(window.parent!==window&&location.search.includes('access')&&document.referrer.startsWith(location.origin+'/')){
-  window.parent.addEventListener('input',()=>{
-   if(view==='access')quietUntil=performance.now()+650
-  },{capture:true,signal:pressEvents.signal})
- }
  const air=atmosphere({scene,cup,texture,mesh,desk})
  const disk=diskettes({put,mesh,mat,texture,desk,box,black,finish,shadow})
  shadow(0,2.61,5.9,2.1)
@@ -545,8 +538,9 @@ export function createScene(canvas,screen,root=document.body){
  function weather(now){
   if(document.hidden||root.hasAttribute('data-paused')||still()||root.classList.contains('flat'))return
   const idle=view==='access'||!!document.getElementById('paths')
+  // Keep rendering through input. The idle cap and GPU fence limit work.
   const interval=idle?(w<h?125:83):50
-  if(!switching&&now>=quietUntil&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=interval)){
+  if(!switching&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=interval)){
    // Keep a stable cadence on panels whose refresh period does not divide 50ms.
    const elapsed=now-lastRain
    if(!idle&&qualityMode==='Auto'&&elapsed>45&&elapsed<500){
