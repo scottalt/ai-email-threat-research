@@ -20,3 +20,12 @@ for (const [environment, branch, override, enabled, officeDefault] of [
     }), { enabled, officeDefault });
   });
 }
+
+test('only an explicitly staged master build can include the office in production', () => {
+  const env = { VERCEL_ENV:'production', VERCEL_GIT_COMMIT_REF:'master',
+    OFFICE_PRODUCTION_BUILD:'1', OFFICE_REMOTE_ROLLOUT:'1' };
+  assert.deepEqual(roomBuild(env), { enabled:true, officeDefault:true });
+  for (const key of ['OFFICE_PRODUCTION_BUILD','OFFICE_REMOTE_ROLLOUT','VERCEL_GIT_COMMIT_REF']) {
+    assert.deepEqual(roomBuild({...env,[key]:undefined}), { enabled:false, officeDefault:false });
+  }
+});

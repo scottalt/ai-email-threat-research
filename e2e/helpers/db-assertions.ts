@@ -63,3 +63,10 @@ export async function getSession(sessionId: string) {
     .single();
   return data;
 }
+
+export async function getSessionAchievements(playerId: string, sessionId: string) {
+  const { data, error } = await admin.from('player_achievements')
+    .select('achievement_id').eq('player_id', playerId).eq('session_id', sessionId);
+  if (error) throw new Error('Could not verify dev achievement records');
+  return data.map(row => row.achievement_id).sort();
+}

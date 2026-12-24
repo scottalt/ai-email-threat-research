@@ -9,6 +9,7 @@ const roomPreview = enabled ? '1' : '0';
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_ROOM_PREVIEW: roomPreview,
+    OFFICE_REQUIRE_COHORT: process.env.VERCEL_ENV === 'production' ? '1' : '0',
     NEXT_PUBLIC_OFFICE_DEFAULT: officeDefault ? '1' : '0',
   },
   async headers() {
