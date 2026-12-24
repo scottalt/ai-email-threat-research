@@ -1,8 +1,12 @@
 import { build } from 'vite';
 
-const enabled = process.env.VERCEL_ENV
-  ? process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance', 'feat/monitor-performance'].includes(process.env.VERCEL_GIT_COMMIT_REF)
-  : process.env.NEXT_PUBLIC_ROOM_PREVIEW === '1';
+import { existsSync } from 'node:fs';
+import { roomBuild } from './room-build.mjs';
+
+const { enabled } = roomBuild(process.env);
+if (!enabled && process.env.VERCEL_ENV && ['public/office', 'public/room'].some(path => existsSync(path))) {
+  throw new Error('Unexpected office assets in a Classic deployment. Build from a clean checkout.');
+}
 
 if (enabled) {
   const options = { root: 'office/studio', base: './', publicDir: false, envFile: false, configFile: false };

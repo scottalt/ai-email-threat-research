@@ -1,6 +1,6 @@
 # Office default on dev
 
-Open `/play` on the dev or feat/dev-office-default Vercel Preview. Use `/play?room=0` to force Classic without loading the office. The older feat/room-cutover Preview still requires `/play?room=1&office=1`. The office opens at the terminal. Explore Office opens the optional case picker. Classic View is remembered in this browser until Back to office is selected. The original mounted game owns authentication, unlocks, scoring, sessions and submissions. Research uses its existing game UI. The office stores clue flags in this browser. Use isolated dev test accounts only. No schema changes.
+Open `/play` on the dev or feat/dev-office-default Vercel Preview. Use `/play?room=0` to force Classic without loading the office. The older feat/room-cutover Preview still requires `/play?room=1&office=1`. The office opens at the terminal. Explore Office opens the optional case picker. Classic View is remembered in this browser until Back to office is selected. The original mounted game owns authentication, unlocks, scoring, sessions and submissions. Research uses its existing game UI. The office stores clues locally and syncs signed-in case progress through the mystery endpoint. Use isolated dev test accounts only. No schema changes.
 
 The build creates the same-origin office under `public/office` and the older desk renderer under `public/room` from `office/studio`. No fixture server or mock keys are bundled. Renderer licenses and texture credits are under `office/`. A clean production build leaves the pilot off. Revert the feature on dev for rollback. Avoid refreshing active rounds.
 
@@ -29,4 +29,11 @@ npm.cmd run dev -- --hostname 127.0.0.1 --port 4361
 
 Use /play?room=1 on desktop. On a portrait phone use /play?room=1&phone=1. The extra parameter enables the portrait opening. Compact devices otherwise open directly in the full CRT. This dummy backend cannot sign anyone in. In a second terminal run `node scripts/room-smoke.mjs` with Chrome installed. The script supplies a temporary profile and deck in isolated browser contexts, mocks API requests and blocks external browser traffic. It does not exercise real authentication, persistence or research collection.
 
-To check default-off behavior, unset NEXT_PUBLIC_ROOM_PREVIEW before building, keep the dummy Supabase variables, run npm.cmd run build and serve with npm.cmd run start -- --hostname 127.0.0.1 --port 4362. Run `node scripts/room-smoke.mjs --disabled`. Even the opt-in URL should request zero room assets.
+## Release rehearsal
+
+Run `node --test scripts/room-build.test.mjs` to check the shared Vite and Next build policy. Hosted Classic builds reject stale generated directories. Use a clean checkout for the rehearsal, with only the dummy Supabase values above and Chrome installed.
+
+1. Set VERCEL_ENV=production, VERCEL_GIT_COMMIT_REF=dev and NEXT_PUBLIC_ROOM_PREVIEW=1 locally. The conflicting flags deliberately test that production wins.
+2. Run npm ci, npm run build and npm run start -- --hostname 127.0.0.1 --port 4362. Run `node scripts/room-smoke.mjs --disabled` in a second shell with the same dummy settings. Expect Classic on direct entry, desk opt-in and phone office opt-in. Expect zero renderer or mystery requests.
+3. Stop the server. Rebuild with VERCEL_ENV=preview and VERCEL_GIT_COMMIT_REF=dev. Serve on 4361 and run both `node scripts/room-smoke.mjs --entry --default` and `node scripts/room-smoke.mjs --modes --default`.
+4. Before release, separately review migration history and permissions, real-device sign-in, returning saves, multiplayer, and rollback. Local fixtures cannot certify those services. A production release and making the office the production default require separate decisions.

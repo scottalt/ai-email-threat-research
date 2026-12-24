@@ -20,6 +20,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify Classic and office build policy
+        run: node --test scripts/room-build.test.mjs
+
       # Player loading and card verification both require Preview Redis.
       # Check a read-only route before creating accounts or retrying UI tests.
       - name: Wait for the Redis-backed Preview leaderboard

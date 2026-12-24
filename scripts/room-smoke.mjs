@@ -14,7 +14,7 @@ const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
 try {
  const entryScenarios = ['deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of process.argv.includes('--transition') ? ['deskAccess','phoneMystery'] : process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
+ for(const scenario of process.argv.includes('--transition') ? ['deskAccess','phoneMystery'] : process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled','disabledDesk','phoneDisabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
   const modes=modeScenarios.includes(scenario);
   const login=scenario.endsWith('Access')||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
@@ -34,7 +34,7 @@ try {
    }
    if(path==='/api/auth/ensure-user')return route.fulfill({json:{existing:true}});
    if(url.origin!==base)return route.abort();
-   if(path.startsWith('/room/')){
+   if(path.startsWith('/room/') || path.startsWith('/office/')){
     assets.push(path);
     if(scenario==='blocked')return route.abort();
     if(scenario==='race')return gate.promise.then(()=>route.continue());
@@ -96,7 +96,7 @@ try {
      for(let i=0;i<2;i++){
        await office.locator('body[data-walk]').waitFor({state:'attached'});
        if(!i){
-         await office.locator('#incoming-radio div').filter({hasText:/SIGINT/}).waitFor();
+         await office.locator('#incoming-radio div[aria-label*=SIGINT]').waitFor();
          await page.screenshot({path:'test-results/walk-glass.png'});
        }
        await page.keyboard.press('Enter');
@@ -361,7 +361,8 @@ try {
      console.log('PASS',scenario);
      continue;
    }
-   await page.goto(base+'/play'+(scenario==='classic'?'?room=0':mobile?'?room=1&phone=1':'?room=1'));
+   const classicPath = mobile ? '/play?room=1&office=1&phone=1' : scenario==='disabledDesk' ? '/play?room=1' : '/play';
+   await page.goto(disabled ? base+classicPath : base+'/play'+(scenario==='classic'?'?room=0':mobile?'?room=1&phone=1':'?room=1'));
    if(['play','research','switch','loss'].includes(scenario)){
      if(scenario!=='play')await page.getByRole('button',{name:'Skip opening'}).click();
      if(scenario==='play'){
@@ -407,7 +408,10 @@ try {
      assert.equal(checks.length,1);
      assert.equal(checks[0].sessionId,deals[0]);
      assert.equal(assets.length,0);
-   }else if(scenario==='disabled'){
+   }else if(disabled){
+    await expect(free).toBeVisible();
+    assert.equal(mysteryRequests,0);
+    assert.equal(await page.locator('iframe[title="Threat Terminal office"]').count(),0);
     assert.equal(await page.locator('[data-pilot]').count(),0);
     assert.equal(assets.length,0);
    }else if(scenario==='race'){
