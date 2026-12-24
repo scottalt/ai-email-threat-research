@@ -33,9 +33,6 @@ export default async function LandingPage() {
 
   return (
     <div className="overflow-x-hidden">
-      {/* Scanline overlay */}
-      <div className="fixed inset-0 pointer-events-none z-50" style={{ background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 10, 0, 0.06) 2px, rgba(0, 10, 0, 0.06) 4px)' }} />
-
       {/* Nav */}
       <nav className="fixed top-0 left-0 right-0 z-50 py-4 px-6 flex items-center justify-between bg-[rgba(9,9,11,0.8)] backdrop-blur-xl border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5 font-bold text-[15px] tracking-tight">
@@ -65,12 +62,12 @@ export default async function LandingPage() {
       </nav>
 
       {/* Hero */}
-      <section className="min-h-screen flex items-center justify-center pt-[120px] pb-20 px-6 relative">
+      <section className="landing-intro min-h-screen flex items-center justify-center pt-[120px] pb-20 px-6 relative">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(0,255,65,0.06)_0%,transparent_70%)] pointer-events-none" />
         <div className="max-w-[800px] text-center relative z-10">
           {/* Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[rgba(0,255,65,0.08)] border border-[rgba(0,255,65,0.15)] rounded-full text-xs text-[#00ff41] font-medium font-[family-name:var(--font-jetbrains)] mb-6">
-            <span className="w-1.5 h-1.5 bg-[#00ff41] rounded-full animate-pulse" />
+            <span className="w-1.5 h-1.5 bg-[#00ff41] rounded-full motion-safe:animate-pulse" />
             Live research study — {stats.participants}+ participants
           </div>
 

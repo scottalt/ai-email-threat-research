@@ -363,6 +363,15 @@ try {
      continue;
    }
    if(login){
+     await page.addInitScript(()=>{
+       const proto=WebGL2RenderingContext.prototype;
+       const fence=proto.fenceSync;
+       window.roomFrames=0;
+       proto.fenceSync=function(...args){
+         window.roomFrames++;
+         return fence.apply(this,args);
+       };
+     });
      await page.goto(base+officePath);
      const office=page.frameLocator('iframe[title="Threat Terminal office"]');
      await page.getByRole('button',{name:'Use Classic view',exact:true}).waitFor();
@@ -372,6 +381,12 @@ try {
        getComputedStyle(el,'::before').display,getComputedStyle(el,'::after').display,
        getComputedStyle(el.querySelector('.scanline-sweep')).display,getComputedStyle(el).animationName
      ]),['none','none','none','none']);
+     assert.equal(await page.locator('main.crt').evaluate(el=>getComputedStyle(el).animationName),'none');
+     if(scenario.endsWith('Access')){
+       const frames=()=>office.locator('body').evaluate(()=>window.roomFrames);
+       const start=await frames();
+       await expect.poll(frames,{timeout:12000}).toBeGreaterThan(start+2);
+     }
      await office.locator('body').evaluate(el=>el.dataset.retained='yes');
      await page.getByText(/Sign in or create/).tap();
      const email=page.getByLabel('Email address');

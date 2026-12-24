@@ -63,3 +63,10 @@
   :global([data-glass]) .screen {width:min(94vw,var(--glass-width));left:50%;transform:translateX(-50%)}
   :global([data-glass]) .content {padding:14px 5%}
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .content header i {animation:linkLight 3.8s ease-in-out infinite}
+  .content h1 {animation:powerUp .45s ease-out both}
+}
+@keyframes linkLight {0%,13%,100% {opacity:1} 5%,9%,64% {opacity:.45}}
+@keyframes powerUp {from {opacity:.4;text-shadow:0 0 22px #a7ffce}}

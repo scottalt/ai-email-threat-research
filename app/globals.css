@@ -65,7 +65,8 @@ body {
 }
 
 /* The Three.js cabinet renders its own phosphor effect on the glass. */
-.crt-active:has([data-office-room]) { animation: none; }
+.crt-active:has([data-office-room]),
+main.crt:has([data-office-room]) { animation: none; }
 .crt-active:has([data-office-room])::before,
 .crt-active:has([data-office-room])::after,
 .crt-active:has([data-office-room]) > .scanline-sweep {
@@ -906,4 +907,17 @@ body {
   .anim-toast {
     opacity: 1 !important;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-intro > :first-child { animation: landing-light 12s ease-in-out alternate infinite; }
+  .landing-intro h1, .landing-intro p { animation: landing-rise .55s ease-out backwards; }
+  .landing-intro p { animation-delay: .09s; }
+}
+@keyframes landing-light {
+  from { opacity: .55; transform: translateX(-12%); }
+  to { opacity: 1; transform: translateX(12%); }
+}
+@keyframes landing-rise {
+  from { opacity: .45; transform: translateY(8px); }
 }
