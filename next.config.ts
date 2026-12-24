@@ -1,16 +1,15 @@
 import type { NextConfig } from "next";
 
-const isProd = process.env.NODE_ENV === 'production';
+import { roomBuild } from './scripts/room-build.mjs';
 
-const roomPreview = process.env.VERCEL_ENV
-      ? (process.env.VERCEL_ENV === 'preview' && ['dev', 'feat/room-cutover', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance', 'feat/monitor-performance'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0')
-      : process.env.NEXT_PUBLIC_ROOM_PREVIEW ?? '0';
+const isProd = process.env.NODE_ENV === 'production';
+const { enabled, officeDefault } = roomBuild(process.env);
+const roomPreview = enabled ? '1' : '0';
 
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_ROOM_PREVIEW: roomPreview,
-    NEXT_PUBLIC_OFFICE_DEFAULT: process.env.VERCEL_ENV === 'preview' &&
-      ['dev', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance', 'feat/monitor-performance'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '') ? '1' : '0',
+    NEXT_PUBLIC_OFFICE_DEFAULT: officeDefault ? '1' : '0',
   },
   async headers() {
     const paths = roomPreview === '1' ? ['/(.*)', '/office/index.html'] : ['/(.*)'];
