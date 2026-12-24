@@ -16,7 +16,7 @@ try {
  const entryScenarios = ['missingOffice','deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes','deadlock'];
  const suites = {
-   '--soak':['deskWalk'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
+   '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
    '--transition':['deskAccess','phoneMystery'], '--signin':['deskAccess','phoneAccess'],
    '--disabled':['disabled','disabledDesk','phoneDisabled'], '--modes':modeScenarios, '--entry':entryScenarios,
  };
@@ -244,16 +244,49 @@ try {
      console.log('PASS',scenario);
      continue;
    }
-   if(scenario==='phoneCase'){
+   if(scenario==='phoneCase'||scenario==='phoneFresh'){
      // Saved game with both physical clues and the operator briefing already collected.
-     cloud.flags=195;
+     if(scenario==='phoneCase')cloud.flags=195;
      const office=page.frameLocator('iframe[data-office-room]');
      const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:16000});
      await page.goto(base+officePath);
      await tap('EXPLORE OFFICE');
      await office.locator('button[data-route=story]').tap();
      await office.locator('body[data-walk]').waitFor({state:'attached'});
+     if(scenario==='phoneFresh'){
+       const walk=async key=>{
+         await page.keyboard.down(key);
+         await page.waitForTimeout(3200);
+         await page.keyboard.up(key);
+         await page.waitForTimeout(550);
+       };
+       const look=async(x,y)=>{
+         await office.locator('#pan-room').dispatchEvent('pointermove',{pointerType:'mouse',clientX:x,clientY:y});
+         await page.waitForTimeout(450);
+       };
+       const collect=async name=>{
+         const action=office.locator('#use-object');
+         console.log('Office action',await action.textContent());
+         await expect(action).toHaveText(name);
+         for(const step of [name,'Turn over','Put away']){
+           await expect(action).toHaveText(step);
+           await page.keyboard.press('e');
+         }
+         await expect(office.locator('#operator')).not.toHaveAttribute('data-reading','');
+       };
+       await look(320,100);
+       await walk('w');
+       await look(16,342);
+       await collect('Unfold printout');
+       await look(320,100);
+       await walk('s');
+       await look(739,100);
+       await walk('w');
+       await collect('Search coat pocket');
+       await expect.poll(()=>cloud.flags&3).toBe(3);
+     }
      await page.keyboard.press('Enter');
+     if(scenario==='phoneFresh')await tap('ALL OPTIONS');
      await tap('CASE 06 / 03:12');
      await tap('CALL EXT. 06');
      await tap('BACK TO TERMINAL');

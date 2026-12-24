@@ -5,7 +5,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase';
 
 async function officePercent() {
   if (process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1') return 0;
-  if (process.env.OFFICE_REMOTE_ROLLOUT !== '1') return 100;
+  if (process.env.OFFICE_REMOTE_ROLLOUT !== '1') return process.env.OFFICE_REQUIRE_COHORT === '1' ? 0 : 100;
   await connection();
   try {
     const { data, error } = await getSupabaseAdminClient().from('app_settings')

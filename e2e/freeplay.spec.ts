@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { ensureTestUser, seedGraduatedUser, resetPlayerState, TEST_FREEPLAY_EMAIL, TEST_FREEPLAY_ROUND_EMAIL } from './helpers/test-accounts';
 import { injectSession } from './helpers/auth';
 import { openPlay, answerCard, clickNext } from './helpers/game-actions';
-import { countAnswersBySession, getSession } from './helpers/db-assertions';
+import { countAnswersBySession, getSession, getPlayerState, getSessionAchievements } from './helpers/db-assertions';
 
 const supabaseUrl = process.env.TEST_SUPABASE_URL!;
 
@@ -80,16 +80,32 @@ test.describe('Freeplay Mode', () => {
           savedAtFinalize = saved;
         }
       });
+      const before = await getPlayerState(user.id);
+      expect(before).toBeTruthy();
       await tap('START FREEPLAY   >');
       for (let n = 0; n < 10; n++) {
+        // Exercise a normally paced round, including the server's minimum duration.
+        await page.waitForTimeout(2100);
         await tap('2x LIKELY');
         const checked = page.waitForResponse(r => new URL(r.url()).pathname === '/api/cards/check');
         await tap('PHISHING');
         expect((await checked).ok()).toBe(true);
         await tap(n === 9 ? 'DEBRIEF   >' : 'NEXT MESSAGE   >');
       }
+      const award = page.waitForResponse(r => new URL(r.url()).pathname === '/api/player/xp' &&
+        r.request().method() === 'PATCH' && r.request().postDataJSON().sessionId === ids[0]);
       release();
+      const awardResponse = await award;
+      expect(awardResponse.status()).toBe(200);
+      const result = await awardResponse.json();
+      expect(result.newAchievements).toBeInstanceOf(Array);
       await tap('RETURN TO TERMINAL');
+      const after = await getPlayerState(user.id);
+      expect(after?.last_xp_session_id).toBe(ids[0]);
+      expect(after?.xp).toBe(result.xp);
+      expect(await getSessionAchievements(before!.id, ids[0])).toEqual([...result.newAchievements].sort());
+      expect(after?.total_sessions).toBe(before!.total_sessions + 1);
+      expect(after?.research_sessions_completed).toBe(before!.research_sessions_completed);
       await expect.poll(() => ids.length).toBe(10);
       expect(new Set(ids).size).toBe(1);
       expect(ids[0]).toBeTruthy();

@@ -42,7 +42,7 @@ Run `node --test scripts/room-build.test.mjs` to check the shared Vite and Next 
 
 The production build gate still wins. These controls only operate on builds that already include the office. No remote rollout is enabled by default.
 
-For a controlled preview set OFFICE_REMOTE_ROLLOUT=1 at build and runtime. The server then reads the JSON integer in app_settings under the separate key office_percent when entering /play. It does not modify feature_flags. An absent or invalid value, read failure or timeout selects Classic. Leave the switch enabled for rollback and set the percentage to 0. Removing the switch restores the normal preview default. Never change the setting in a live environment as part of a rehearsal.
+For a controlled preview set OFFICE_REMOTE_ROLLOUT=1 at build and runtime. The server then reads the JSON integer in app_settings under the separate key office_percent when entering /play. It does not modify feature_flags. An absent or invalid value, read failure or timeout selects Classic. Leave the switch enabled for rollback and set the percentage to 0. Removing the switch restores the normal preview default only on previews. A staged production build falls back to Classic if the switch is removed. Never change the setting in a live environment as part of a rehearsal.
 
 New visits use a stable browser bucket. The choice is per browser, not per account. The office URL cannot override an exclusion. Active tabs retain their mounted game until navigation. Use /play?room=0 for immediate individual fallback. This is a presentation switch, not access control.
 
@@ -52,6 +52,7 @@ Use the isolated preview setup above and set NEXT_PUBLIC_SUPABASE_URL=https://fi
 
 - --duel runs two independent browsers with realtime unavailable. Verify both can accept and that a player who finishes second sees the correct reason.
 - --deadlock covers five floors, 25 decisions, an unavailable shop, a dropped last transition and one finalization.
+- --fresh starts with no mystery flags in the local fixture. It uses walking, camera and interaction controls to collect both clues before the verification, Freeplay and final call.
 - --case starts after collecting the two physical clues and checks verification, a complete Freeplay round, the false lead, final call and closed case save.
 - --soak records cold preload, renderer document count and JS heap and DOM samples over ten returns. It does not measure GPU memory.
 
@@ -75,4 +76,31 @@ Use a dev-only account. Test on iOS Safari, Android Chrome and desktop. Record t
 2. Open a new mystery, find the printout and directory, and sign in on another device. Check the notebook before continuing. Verify the message, finish a Freeplay round and resolve the final call.
 3. Play against a consenting tester, check that both see the same outcome and compare progress after reconnecting. Pause Deadlock at a shop, reopen it on a second device and check inventory, score and floor.
 4. Verify Daily and Expert, progress, achievements and leaderboards. Avoid Research Mode during tester sessions.
-5. Review feedback after 48?72 hours. A 24-hour deployment share needs renewal for subsequent days. Record failures and retest fixes before any production decision.
+5. Review feedback after 48 to 72 hours. A 24-hour deployment share needs renewal for subsequent days. Record failures and retest fixes before any production decision.
+
+## Release candidate for master
+
+Keep the release PR in draft until the dev candidate is green. Record the exact dev revision, previous production deployment, database migration inventory, backup timestamp and restore test in the private release log. Do not put credentials, participant data or tester share links in the PR.
+
+### Proposed release description
+
+This release preserves the Classic entry point and introduces an optional office and case alongside the existing game. Deployment with the default settings serves Classic. It also changes shared session persistence so a late progress save cannot clear a completed score. Verify the existing research completion checks on the candidate before releasing. No change to research assignment, consent or question content is intended.
+
+### Database and rollback review
+
+Use approved read-only access to compare the deployed migration history with 20261215000000, 20261215010000 and 20261215020000. Review any drift separately. Do not automatically apply missing migrations. Check the following effective permissions in the target environment.
+
+- The achievement management policy exists and is restricted to service_role. Anonymous and authenticated clients cannot mutate achievements.
+- Promo codes and global settings remain accessible to the server. Client roles have no direct table access.
+- The clearance function accepts a player UUID and integer change. Only the service role among app roles can invoke it. Confirm the previous release uses the compatible server path before relying on application rollback.
+
+Verify a recent restorable backup and a successful restore in an isolated environment before any schema change. Application rollback does not revert database grants. Stop on missing prerequisites and review the discrepancy before release.
+
+### Activation checklist
+
+1. With neither production switch set, master builds Classic only. Verify all three Classic smoke cases. Production access, deployment and later expansion each require explicit authorization.
+2. For an approved pilot, stage office_percent as the JSON number 0 first. Only a production master build with both OFFICE_PRODUCTION_BUILD=1 and OFFICE_REMOTE_ROLLOUT=1 bundles the office. Keep the remote control enabled at runtime. The separate build switch prevents a preview setting alone from enabling production.
+3. Rehearse in isolation by following the loopback steps above with VERCEL_ENV=production, VERCEL_GIT_COMMIT_REF=master and both switches enabled. Verify 0, both sides of 5%, settings failure and rollback while the desk is open.
+4. Confirm physical mobile sign-in, restored saves, live two-player outcomes, earned rewards and leaderboard placement before increasing exposure. Compare existing aggregate research completion and error rates against equivalent periods. Roll back to 0 on a regression. If the application itself fails, restore the previous deployment and recheck sign-in and Classic.
+
+The cohort controls the default interface. It does not restrict access to static assets. A user can return directly to Classic with /play?room=0.

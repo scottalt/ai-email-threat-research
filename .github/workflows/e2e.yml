@@ -62,7 +62,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run E2E tests
-        run: npx playwright test --reporter=list,junit
+        # All modes share the runner IP's 30 card checks per minute.
+        run: npx playwright test --workers=1 --reporter=list,junit
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/results.xml
           BASE_URL: ${{ github.event.deployment_status.target_url }}
