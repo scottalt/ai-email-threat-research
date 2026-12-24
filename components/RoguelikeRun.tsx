@@ -178,6 +178,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const floorIntroTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [retryStep, setRetryStep] = useState<'shop' | 'finish' | null>(null);
   const floorClearAdvancingRef = useRef(false);
 
   // ── Refs ──
@@ -219,6 +220,8 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   useEffect(() => {
     if (phase !== 'floor-clear' || !runId) return;
     const timer = setTimeout(() => {
+      if (floorClearAdvancingRef.current) return;
+      floorClearAdvancingRef.current = true;
       // Final floor — finalize instead of going to shop
       if (floor + 1 >= totalFloors) {
         advanceToNextFloor(runId);
@@ -772,10 +775,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   async function loadShop(id: string) {
     try {
       const res = await fetch(`/api/roguelike/${id}/shop`);
-      if (!res.ok) {
-        await advanceToNextFloor(id);
-        return;
-      }
+      if (!res.ok) throw new Error('Shop unavailable');
       const data = await res.json();
       // API returns full perk def objects; extract IDs for the shop component
       const offeringIds = (data.offerings ?? []).map((p: { id: string } | string) =>
@@ -813,7 +813,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       setPhase('shop');
     } catch (err) {
       console.error('[RoguelikeRun] Shop load failed:', err);
-      await advanceToNextFloor(id);
+      setRetryStep('shop');
     }
   }
 
@@ -920,13 +920,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   async function advanceToNextFloor(id: string, sweep = false, risk = false) {
     try {
       const res = await fetch(`/api/roguelike/${id}/next-floor?route=${risk ? 'breach' : 'patrol'}${sweep ? '&contract=sweep' : ''}`, { method: 'POST' });
-      if (!res.ok) {
-        if (phase === 'shop') throw new Error('Floor unavailable');
-        const result = await finalizeRun(id);
-        setResultData(result);
-        setPhase('result');
-        return;
-      }
+      if (!res.ok) throw new Error('Floor unavailable');
 
       const data = await res.json();
 
@@ -964,10 +958,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
       setPhase('floor-intro');
     } catch (err) {
       if (phase === 'shop') throw err;
-      console.error('[RoguelikeRun] Next floor failed:', err);
-      const result = await finalizeRun(id);
-      setResultData(result);
-      setPhase('result');
+      setRetryStep('finish');
     }
   }
 
@@ -979,6 +970,17 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
   }
 
   // ── Render: upgrades panel ──
+  if (retryStep && runId) {
+    return <div className="flex flex-col items-center gap-4 p-6 font-mono">
+      <p role="alert">{retryStep === 'shop' ? 'Could not open the shop.' : 'Could not confirm the final floor.'} Check your connection and retry.</p>
+      <button className="term-border p-3" onClick={() => {
+        setRetryStep(null);
+        if (retryStep === 'shop') void loadShop(runId);
+        else void advanceToNextFloor(runId);
+      }}>Retry connection</button>
+      <button onClick={onBack}>Back to terminal</button>
+    </div>;
+  }
   if (phase === 'upgrades') {
     return (
       <RoguelikeUpgrades

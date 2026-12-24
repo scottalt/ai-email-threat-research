@@ -52,6 +52,10 @@ export async function POST(
     const state = await loadState(runId);
     if (!state) return NextResponse.json({ error: 'Run expired. Sessions last 1 hour.' }, { status: 404 });
     if (state.playerId !== playerId) return NextResponse.json({ error: 'Not your run' }, { status: 403 });
+    // A retry may arrive after the final transition committed but its response was lost.
+    if (state.status === 'completed' && !state.completedAt) {
+      return NextResponse.json({ runComplete: true, status: 'completed' });
+    }
     if (state.status !== 'active') return NextResponse.json({ error: 'Run is not active' }, { status: 409 });
 
     // Fix 3: Guard that the current floor's cards are all answered

@@ -12,9 +12,18 @@ const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'t
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
- const entryScenarios = ['deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
- const modeScenarios = ['phoneModes','wideModes'];
- for(const scenario of process.argv.includes('--transition') ? ['deskAccess','phoneMystery'] : process.argv.includes('--signin') ? ['deskAccess','phoneAccess'] : disabled ? ['disabled','disabledDesk','phoneDisabled'] : process.argv.includes('--modes') ? modeScenarios : process.argv.includes('--entry') ? entryScenarios : [...modeScenarios,...entryScenarios,'phoneResearch','phoneRound','research','play','small','blocked','race','switch','loss']){
+ if(process.argv.includes('--duel'))await duel();
+ const entryScenarios = ['missingOffice','deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
+ const modeScenarios = ['phoneModes','wideModes','deadlock'];
+ const suites = {
+   '--soak':['deskWalk'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
+   '--transition':['deskAccess','phoneMystery'], '--signin':['deskAccess','phoneAccess'],
+   '--disabled':['disabled','disabledDesk','phoneDisabled'], '--modes':modeScenarios, '--entry':entryScenarios,
+ };
+ const suite = Object.keys(suites).find(flag=>process.argv.includes(flag));
+ const scenarios = suite ? suites[suite] : [...modeScenarios,...entryScenarios,'phoneCase','phoneResearch',
+   'phoneRound','research','play','small','blocked','race','switch','loss'];
+ for(const scenario of scenarios){
   const modes=modeScenarios.includes(scenario);
   const login=scenario.endsWith('Access')||scenario==='phoneMystery';
   const mobile=scenario.startsWith('phone');
@@ -22,6 +31,7 @@ try {
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
   let mysteryRequests=0;
+  let answers=0,shops=0,advances=0,finishes=0;
   let cloud={run:'initial',flags:0},offline=false;
   const gate=Promise.withResolvers();
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
@@ -36,6 +46,7 @@ try {
    if(url.origin!==base)return route.abort();
    if(path.startsWith('/room/') || path.startsWith('/office/')){
     assets.push(path);
+    if(scenario==='missingOffice')return route.fulfill({status:404,contentType:'text/html',body:'Unavailable'});
     if(scenario==='blocked')return route.abort();
     if(scenario==='race')return gate.promise.then(()=>route.continue());
    }
@@ -63,6 +74,26 @@ try {
     if(path==='/api/h2h/leaderboard')json={leaderboard:[{position:1,displayName:'RIVAL',rankPoints:100,rankLabel:'SILVER',rankColor:'#00aa28'}]};
     if(path==='/api/roguelike/start')json={runId:'local',currentFloor:0,totalFloors:5,lives:3,maxLives:3,intel:10,score:0,cards:deck.slice(0,3)};
     if(path==='/api/roguelike/local/answer')json={correct:true,cardScore:15,lives:3,intel:15,score:15,streak:1,explanation:'Training',floorCleared:false};
+    if(scenario==='deadlock'){
+     const floor=n=>({runId:'local',operationName:'TEST',currentFloor:n,totalFloors:5,lives:3,maxLives:3,intel:10,score:answers*15,cards:deck.slice(0,5)});
+     if(path==='/api/roguelike/start')json=floor(0);
+     if(path.endsWith('/local/answer')){
+      answers++;
+      json={...json,score:answers*15,floorCleared:answers%5===0,floorsCleared:Math.floor(answers/5),status:'active',streak:answers};
+     }
+     if(path.endsWith('/local/shop')){
+      if(++shops===1)return route.fulfill({status:503,json:{}});
+      json={offerings:[],intel:10,lives:3};
+     }
+     if(path.endsWith('/local/next-floor')){
+      if(++advances===5)return route.abort();
+      json=advances===6?{runComplete:true}:floor(advances);
+     }
+     if(path.endsWith('/local')&&req.method()==='PATCH'){
+      finishes++;
+      json={finalScore:375,clearanceEarned:20,floorsCleared:5,deaths:0,bestStreak:25,cardsAnswered:25,cardsCorrect:25};
+     }
+    }
     if(path==='/api/cards/freeplay')return route.fulfill({status:429,json:{error:'Unavailable'}});
    }
    if(path==='/api/cards/check'){
@@ -79,7 +110,19 @@ try {
   const next=page.locator('.sigint-box button:not([data-replay])');
   if(!modes)await page.addLocatorHandler(next,()=>next.click(),{noWaitAfter:true});
   try{
+   if(scenario==='missingOffice'){
+     await page.goto(base+officePath);
+     await expect(page.locator('[data-mode=free]')).toBeVisible({timeout:8000});
+     await expect(page.locator('iframe[data-office-room]')).toHaveCount(0);
+     assert.ok(assets.includes('/office/index.html'));
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
    if(scenario==='deskWalk'){
+     const cycles=process.argv.includes('--soak')?10:2;
+     const cdp=await page.context().newCDPSession(page);
+     const started=Date.now();
      let documents=0;
      page.on('request',request=>{
        if(new URL(request.url()).pathname==='/office/index.html')documents++;
@@ -90,10 +133,11 @@ try {
      const body=office.locator('body');
      await office.getByRole('button',{name:'EXPLORE OFFICE'}).waitFor({state:'attached',timeout:60000});
      await expect.poll(()=>body.evaluate(()=>performance.getEntriesByName('office-preloaded').length),{timeout:60000}).toBe(1);
+     console.log('Cold entry through office preload (ms)',Date.now()-started);
      assert.equal(mysteryRequests,0);
      await press('EXPLORE OFFICE');
      await office.locator('button[data-route=story]').click();
-     for(let i=0;i<2;i++){
+     for(let i=0;i<cycles;i++){
        await office.locator('body[data-walk]').waitFor({state:'attached'});
        if(!i){
          await office.locator('#incoming-radio div[aria-label*=SIGINT]').waitFor();
@@ -101,7 +145,12 @@ try {
        }
        await page.keyboard.press('Enter');
        await office.locator('body[data-walk]').waitFor({state:'detached'});
-       if(!i)await press('STAND UP');
+       if(cycles>2&&[1,4,9].includes(i)){
+         await cdp.send('HeapProfiler.collectGarbage');
+         const heap=await cdp.send('Runtime.getHeapUsage');
+         console.log('Cycle',i+1,'JS heap MiB',Math.round(heap.usedSize/1048576),'DOM nodes',(await cdp.send('Memory.getDOMCounters')).nodes);
+       }
+       if(i+1<cycles)await press('STAND UP');
      }
      await press('BACK TO DESK');
      await office.getByRole('button',{name:'EXPLORE OFFICE'}).waitFor({state:'attached'});
@@ -139,6 +188,25 @@ try {
        else await key.press('Enter');
      };
      await office.locator('body[data-route=desk]').waitFor({state:'attached',timeout:60000});
+     if(scenario==='deadlock'){
+       await select('DEADLOCK');
+       await button(/start operation/i).click();
+       for(let i=1;i<=5;i++){
+         await page.getByText('TAP TO START').click();
+         for(let j=0;j<5;j++){
+           await button('Mark as phishing').click();
+           await button(/Continue to next (card|floor)/).click();
+         }
+         await page.getByText('FLOOR '+i+' CLEARED').click(); console.log('Floor cleared',i);
+         if(i===1||i===5)await button('Retry connection').click();
+         if(i<5)await button(/skip.*save intel/i).click();
+       }
+       await page.getByText('TOWER CLEARED').waitFor();
+       assert.deepEqual([answers,shops,advances,finishes],[25,5,6,1]);
+       assert.deepEqual(errors,[]);
+       console.log('PASS',scenario,{answers,shops,advances,finishes});
+       continue;
+     }
      await select('PVP');
      const panel=page.locator('[data-panel] > div:has([data-duel])');
      await panel.waitFor();
@@ -174,6 +242,37 @@ try {
      await button('Back to terminal').click();
      assert.deepEqual(errors,[]);
      console.log('PASS',scenario);
+     continue;
+   }
+   if(scenario==='phoneCase'){
+     // Saved game with both physical clues and the operator briefing already collected.
+     cloud.flags=195;
+     const office=page.frameLocator('iframe[data-office-room]');
+     const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:16000});
+     await page.goto(base+officePath);
+     await tap('EXPLORE OFFICE');
+     await office.locator('button[data-route=story]').tap();
+     await office.locator('body[data-walk]').waitFor({state:'attached'});
+     await page.keyboard.press('Enter');
+     await tap('CASE 06 / 03:12');
+     await tap('CALL EXT. 06');
+     await tap('BACK TO TERMINAL');
+     await tap('START FREEPLAY   >');
+     for(let i=0;i<10;i++){
+       await tap('2x LIKELY');
+       await tap('PHISHING');
+       await tap(i===9?'DEBRIEF   >':'NEXT MESSAGE   >');
+     }
+     await tap('RETURN TO TERMINAL');
+     await tap('THE LAST CALL');
+     await tap('TRUST THE VOICE');
+     assert.equal(cloud.flags&32,0);
+     await tap('CALL THE DIRECTORY');
+     await tap('BACK TO TERMINAL');
+     await office.getByRole('button',{name:'CASE 06 / CLOSED'}).waitFor();
+     await expect.poll(()=>cloud.flags&52).toBe(52);
+     assert.deepEqual([deals.length,checks.length,errors],[1,10,[]]);
+     console.log('PASS case closure after one complete round');
      continue;
    }
    if(scenario==='phoneSave'){
@@ -352,6 +451,7 @@ try {
      await desk();
      await tap('START FREEPLAY   >');
      await roundTrip();
+     await page.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'SW_UPDATED'}})));
      await tap('2x LIKELY');
      await tap('PHISHING');
      await tap('NEXT MESSAGE   >');
@@ -481,3 +581,64 @@ try {
   }finally{gate.resolve();await page.close()}
  }
 } finally {await browser.close()}
+
+async function duel(){
+ const players={alpha:{...player,id:'alpha',authId:'alpha',displayName:'ALPHA'},bravo:{...player,id:'bravo',authId:'bravo',displayName:'BRAVO'}};
+ const joined=new Set(),accepted=new Set(),errors=[];
+ const match={player1Id:'alpha',player2Id:'bravo',player1CardsCompleted:0,player2CardsCompleted:0,status:'active',winnerId:null,player1TimeMs:5200,player2TimeMs:1850,player1PointsDelta:10,player2PointsDelta:-5};
+ const pages=await Promise.all(Object.keys(players).map(async id=>{
+   const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.routeWebSocket('**/*',ws=>ws.close());
+   await page.route('**/*',route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname;
+    if(url.origin==='https://fixture.supabase.co')return route.fulfill({json:{id,app_metadata:{},user_metadata:{}}});
+    if(url.origin!==base)return route.abort();
+    if(!path.startsWith('/api/'))return route.continue();
+    let json={};
+    if(path==='/api/player')json=players[id];
+    if(path==='/api/h2h/stats')json={rankPoints:100,rankLabel:'SILVER',wins:1,losses:1};
+    if(path==='/api/h2h/queue'){
+      if(req.method()==='POST')joined.add(id);
+      json={matched:joined.size===2,matchId:'dual'};
+    }
+    if(path==='/api/h2h/cards')json=deck.slice(0,5);
+    if(path==='/api/h2h/match/dual'){
+      json={match,players,answers:[],reviewCards:[]};
+      if(req.method()==='PATCH'&&req.postDataJSON().action==='ready'){
+        accepted.add(id);
+        json={opponentReady:accepted.size===2};
+      }
+    }
+    if(path==='/api/h2h/match/dual/answer'){
+      const field=id==='alpha'?'player1CardsCompleted':'player2CardsCompleted';
+      if(++match[field]===5){match.winnerId=id;match.status='complete'}
+      json={correct:true,matchOver:!!match.winnerId,winnerId:match.winnerId,myPointsDelta:10};
+    }
+    return route.fulfill({json});
+   });
+   await page.addInitScript(id=>{
+     sessionStorage.setItem('bootSeen','1');
+     document.cookie='sb-fixture-auth-token='+encodeURIComponent(JSON.stringify({access_token:'local',refresh_token:'local',expires_at:Math.floor(Date.now()/1000)+3600,user:{id}}))+'; path=/play';
+   },id);
+   await page.goto(base+officePath);
+   await page.frameLocator('iframe[data-office-room]').getByRole('button',{name:'PVP',exact:true}).press('Enter',{timeout:60000});
+   await page.getByRole('button',{name:'Search for opponent'}).click();
+   return page;
+ }));
+ try{
+   await Promise.all(pages.map(p=>p.getByRole('button',{name:/accept match/i}).click()));
+   const answer=p=>p.getByRole('button',{name:/^phishing$/i}).click();
+   await Promise.all(pages.map(answer));
+   for(let i=1;i<5;i++)await answer(pages[0]);
+   await pages[0].getByText('VICTORY',{exact:true}).waitFor();
+   await pages[1].getByText('DEFEATED',{exact:true}).waitFor();
+   await pages[1].getByText(/ALPHA finished first/).waitFor();
+   assert.deepEqual([match.player1CardsCompleted,match.player2CardsCompleted,errors],[5,1,[]]);
+   console.log('PASS two clients, polling fallback, 5 to 1');
+ }catch(error){
+   for(const p of pages)console.log((await p.locator('body').innerText()).slice(-240));
+   console.log(errors);
+   throw error;
+ }
+}
