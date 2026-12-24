@@ -236,8 +236,25 @@ export async function PATCH(
   if (!player) return NextResponse.json({ error: 'Player not found' }, { status: 404 });
 
   const body = await req.json().catch(() => null);
-  if (!body?.action || !['complete', 'cancel', 'bot-progress'].includes(body.action)) {
+  if (!body?.action || !['complete', 'cancel', 'bot-progress', 'ready'].includes(body.action)) {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  }
+
+  if (body.action === 'ready') {
+    const { data: match } = await admin.from('h2h_matches')
+      .select('id, player1_id, player2_id').eq('id', id).eq('status', 'active').maybeSingle();
+    if (!match || ![match.player1_id, match.player2_id].includes(player.id)) {
+      return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+    }
+    const peer = match.player1_id === player.id ? match.player2_id : match.player1_id;
+    if (!peer) return NextResponse.json({ error: 'Waiting for opponent' }, { status: 409 });
+    const key = 'h2h:ready:' + match.id + ':';
+    try {
+      await redis.set(key + player.id, 1, { ex: 60 });
+      return NextResponse.json({ opponentReady: !!(await redis.get(key + peer)) });
+    } catch {
+      return NextResponse.json({ error: 'Ready check unavailable' }, { status: 503 });
+    }
   }
 
   // Write bot's simulated progress to match record (fire-and-forget from client)

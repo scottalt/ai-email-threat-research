@@ -522,7 +522,7 @@ export function createScene(canvas,screen,root=document.body){
   if(screen.style.getPropertyValue('--sheen')!==sheen)screen.style.setProperty('--sheen',sheen)
   rain(time,w/h,strike)
  }
- let slow=0,stable=0,adaptive=1,lastWalkFrame=-Infinity
+ let slow=0,stable=0,adaptive=(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4) ? .7 : 1,lastWalkFrame=-Infinity
  function weather(now){
   if(document.hidden||root.hasAttribute('data-paused')||still()||root.classList.contains('flat'))return
   if(!switching&&!document.getElementById('paths')&&!busy()&&now-lastWalkFrame>30&&!tools?.reading&&!papers?.reading&&(mouseDirty||now-lastRain>=50)){

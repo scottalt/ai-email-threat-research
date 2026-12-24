@@ -43,7 +43,7 @@ export function OfficeBoot({ text = 'Connecting to the workstation', amount = 4,
     return () => node.close();
   }, []);
   return <dialog ref={dialog} className={styles.boot} aria-label="Starting Threat Terminal"
-    onCancel={event => event.preventDefault()}>
+    onCancel={event => { event.preventDefault(); skip?.(); }}>
     <div>
       <small tabIndex={-1}>TT-86 &nbsp; / &nbsp; NIGHT DESK</small>
       <strong>THREAT <span>TERMINAL</span></strong>
@@ -141,12 +141,18 @@ export function Office({ frame, confidence, turn, reader, classic, resume, acces
       if (!(host.contentWindow as OfficeWindow)?.terminal ||
           host.contentDocument?.body?.dataset.bootAmount !== '100') reader();
     };
+    // Browsers fire load even for a missing iframe document.
+    const loaded = () => {
+      if (!host.contentDocument?.getElementById('screen')) reader();
+    };
+    host.addEventListener('load', loaded);
     const timeout = window.setTimeout(fail, 45000);
     host.addEventListener('error', fail);
     window.addEventListener('room-reader', reader);
     return () => {
       clearTimeout(timeout);
       host.removeEventListener('error', fail);
+      host.removeEventListener('load', loaded);
       window.removeEventListener('room-reader', reader);
     };
   }, [reader]);

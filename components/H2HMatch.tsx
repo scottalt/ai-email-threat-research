@@ -516,7 +516,7 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
               winnerId: m.winnerId,
               myPointsDelta: myDelta,
               opponentPointsDelta: oppDelta,
-              reason: m.winnerId === playerId ? 'completed' : 'eliminated',
+              reason: 'completed', // Only a recorded incorrect answer proves elimination.
             });
           }
         }
@@ -892,8 +892,22 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
     return () => clearInterval(interval);
   }, [loading, matchStarted, countdown, onMatchEnd]);
 
+  // A dropped realtime subscription must not strand both players in the lobby.
+  const confirmReady = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/h2h/match/${matchId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'ready' }), signal: AbortSignal.timeout(1900),
+      });
+      if (response.ok && (await response.json()).opponentReady === true && !matchEndedRef.current) {
+        setOpponentReady(true);
+      }
+    } catch { /* The next lobby tick retries while realtime stays available. */ }
+  }, [matchId]);
+
   function handleReady() {
     setReady(true);
+    if (!isBot) void confirmReady();
     broadcastReady(channelRef.current, playerId);
   }
 
@@ -902,9 +916,10 @@ export function H2HMatch({ matchId, playerId, isBot, onMatchEnd }: Props) {
     if (!ready || matchStarted || isBot || countdown !== null) return;
     const interval = setInterval(() => {
       broadcastReady(channelRef.current, playerId);
+      void confirmReady();
     }, 2000);
     return () => clearInterval(interval);
-  }, [ready, matchStarted, isBot, countdown, playerId]);
+  }, [ready, matchStarted, isBot, countdown, playerId, confirmReady]);
 
   // ── Loading / error states ──
   if (loading) {
