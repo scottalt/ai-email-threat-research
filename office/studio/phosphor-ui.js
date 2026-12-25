@@ -34,6 +34,8 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   const pocket=document.createElement('div')
   pocket.id='pocket'
   el.parentElement.append(pocket)
+  const brandNotice='Brand names are used for realism only. No affiliation or endorsement.'
+  const showNotice=()=>state?.mode!=='research'&&['playing','feedback','summary'].includes(state?.phase)
   const compact=()=>innerWidth/innerHeight<=1.1
   let parts=[],buttonText=false
   const action = (name, n) => window.command?.(name, n)
@@ -467,6 +469,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         green,
         'center',
       )
+    if(showNotice())text(brandNotice,500,625,18,ice,'center',856)
     tube.refresh()
   }
   let welcomed=false
@@ -555,6 +558,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       ? document.activeElement.textContent
       : null
     semantic.replaceChildren(
+      ...(showNotice()?[brandNotice]:[]),
       ...controls.map((k) => {
         const button = document.createElement('button')
         button.textContent = k.name

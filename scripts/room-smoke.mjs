@@ -16,7 +16,7 @@ try {
  const entryScenarios = ['missingOffice','deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes','deadlock'];
  const suites = {
-   '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
+   '--brand':['deskBrand'], '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
    '--transition':['deskAccess','phoneMystery'], '--signin':['deskAccess','phoneAccess'],
    '--disabled':['disabled','disabledDesk','phoneDisabled'], '--modes':modeScenarios, '--entry':entryScenarios,
  };
@@ -115,6 +115,17 @@ try {
      await expect(page.locator('[data-mode=free]')).toBeVisible({timeout:8000});
      await expect(page.locator('iframe[data-office-room]')).toHaveCount(0);
      assert.ok(assets.includes('/office/index.html'));
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
+   if(scenario==='deskBrand'){
+     await page.goto(base+officePath);
+     const office=page.frameLocator('iframe[data-office-room]');
+     await office.getByRole('button',{name:/START FREEPLAY/}).press('Enter',{timeout:60000});
+     await office.getByRole('button',{name:'2x LIKELY'}).waitFor();
+     await expect(office.locator('.raster')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
+     await page.screenshot({path:'test-results/office-brand.png'});
      assert.deepEqual(errors,[]);
      console.log('PASS',scenario);
      continue;
@@ -220,6 +231,7 @@ try {
        for(let i=1;i<=5;i++){
          await page.getByText('TAP TO START').click();
          for(let j=0;j<5;j++){
+           await expect(page.getByText('Brand names are used for realism only. No affiliation or endorsement.',{exact:true})).toBeVisible();
            await button('Mark as phishing').click();
            await button(/Continue to next (card|floor)/).click();
          }
@@ -318,8 +330,11 @@ try {
      await tap('BACK TO TERMINAL');
      await tap('START FREEPLAY   >');
      for(let i=0;i<10;i++){
+       await expect(office.locator('#pocket')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
        await tap('2x LIKELY');
        await tap('PHISHING');
+       await expect(office.getByRole('button',{name:/NEXT MESSAGE|DEBRIEF/})).toBeVisible();
+       await expect(office.locator('#pocket')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
        await tap(i===9?'DEBRIEF   >':'NEXT MESSAGE   >');
      }
      await tap('RETURN TO TERMINAL');

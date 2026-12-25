@@ -1,6 +1,6 @@
 const defaultBranches = new Set([
   'dev', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance',
-  'feat/monitor-performance', 'feat/room-release-checks', 'feat/office-readiness', 'feat/dev-release-validation', 'feat/release-rehearsal', 'feat/office-atmosphere', 'feat/signin-motion', 'feat/stand-motion',
+  'feat/monitor-performance', 'feat/room-release-checks', 'feat/office-readiness', 'feat/dev-release-validation', 'feat/release-rehearsal', 'feat/office-atmosphere', 'feat/signin-motion', 'feat/stand-motion', 'feat/office-brand-notice',
 ]);
 
 // Keep Vite output and the Next client/server flags on the same release policy.
