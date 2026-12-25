@@ -1,4 +1,7 @@
 // Only case milestones enter the save. No mail, choices, scores or study data.
+const shiftBits=[256,512,1024]
+const required=4|8|2048|shiftBits.reduce((mask,bit)=>mask|bit,0)
+const unlockCall=mask=>(mask&required)===required?mask|16:mask
 const legacyKey='tt.office.relay.1'
 let owner,key,run='initial',flags=0,dirty=false,online=false,obsolete=false
 let queued=Promise.resolve(),timer,retry
@@ -31,7 +34,7 @@ async function request(body){
   if(response.status===409)obsolete=true
   if(!response.ok)throw Error('Save unavailable')
   const data=await response.json()
-  if(typeof data.run!=='string'||!Number.isInteger(data.flags)||data.flags<0||data.flags>255)throw Error('Invalid save')
+  if(typeof data.run!=='string'||!Number.isInteger(data.flags)||data.flags<0||data.flags>4095)throw Error('Invalid save')
   return data
  }finally{clearTimeout(timeout)}
 }
@@ -44,7 +47,7 @@ function queueSave(){
    if(saved.run!==run){obsolete=true;throw Error('New case')}
    online=true
    const changed=!!(saved.flags&~flags)
-   flags|=saved.flags
+   flags=unlockCall(flags|saved.flags)
    dirty=flags!==saved.flags
    local()
    if(changed)window.dispatchEvent(new Event('relay-update'))
@@ -58,8 +61,8 @@ function queueSave(){
  })
 }
 function mark(bit){
- if(flags&bit)return
- flags|=bit
+ if((flags&bit)===bit)return
+ flags=unlockCall(flags|bit)
  dirty=true
  const stored=local()
  notify(owner?'Saving...':stored?'Saved on this device':'Unable to save')
@@ -73,7 +76,7 @@ export async function loadCase(id){
  try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(typeof saved?.run==='string'&&Number.isInteger(saved.flags)){
-   run=saved.run;flags=saved.flags&255;dirty=!!saved.dirty
+   run=saved.run;flags=saved.flags&4095;dirty=!!saved.dirty
   }
  }catch{}
  try{
@@ -81,7 +84,7 @@ export async function loadCase(id){
   online=true
   if(remote.run!==run)flags=0
   run=remote.run
-  flags|=remote.flags
+  flags=unlockCall(flags|remote.flags)
   dirty=flags!==remote.flags
   local()
  }catch{online=false}
@@ -109,7 +112,26 @@ export const relay={
   window.dispatchEvent(new Event('relay-update'))
  },
  get closed(){return !!(flags&32)},
- get tape(){return !!(flags&8)},
+ // Existing unlocked endings stay playable. New cases need all three
+ // shifts (256/512/1024), directory (4), tape (8) and trace (2048).
+ get shifts(){return this.ending?3:(flags&1024)?3:(flags&512)?2:(flags&256)?1:0},
+ get tape(){return this.shifts>0||!!(flags&8)},
+ get traced(){return this.ending||!!(flags&2048)},
+ get decoded(){return this.ending||!!(flags&8)},
+ finishShift(){if(this.shifts<3)mark(shiftBits[this.shifts])},
+ get lead(){
+  if(this.closed)return 'Case closed. Open Case 06 to replay the last transmission.'
+  if(this.ending)return 'Open The Last Call. Do not tell the caller your name.'
+  if(!this.complete)return 'Verify the printout with the directory card at Case 06.'
+  if(this.tape&&!this.decoded)return 'Open Shift Log. Find the recording that came first.'
+  if(this.shifts>=2&&!this.traced)return 'Open Shift Log. Trace the second voice.'
+  return 'Shift '+(this.shifts+1)+' of 3. Finish ten emails, then check the Shift Log.'
+ },
+ get clip(){
+  if(this.ending)return 'M here. I walked out at three. The thing on six keeps answering in my voice.'
+  if(this.shifts>=2)return 'I unplugged the phone. I can still hear myself breathing through your radio.'
+  return 'Three taps. If you hear a fourth, hang up. It learns your voice.'
+ },
  get ending(){return !!(flags&16)},
  get paper(){return !!(flags&1)},
  get card(){return !!(flags&2)},
@@ -184,27 +206,54 @@ export function evidence(c,kind,back){
  }
 }
 
-export function caseScreen({text,key,rect,green,ice,muted,gold,red,speak,close},view,set){
- if(view===6||view===7){
-  text('CASE 06   /   THE LAST CALL',54,154,34,ice)
-  text('03:16   /   RECOVERED FROM THE MAIL QUEUE',55,202,20,gold)
-  text('A voice like M says, "Send me the shift code."',55,265,25,ice)
-  text('The reply goes to ops@relay-desk.test.',55,311,25,ice)
-  text(view===7?'A familiar voice can be copied. Check the directory.':'How do you reach the real M?',55,374,23,view===7?gold:green)
-  key('TRUST THE VOICE',54,443,425,69,()=>set(7),red)
-  key('CALL THE DIRECTORY',495,443,449,69,()=>{relay.mark(32);set(8);speak("She's safe. I can hear her stirring the coffee.")},green)
-  key('BACK TO TERMINAL',54,546,890,58,close,muted)
-  return
- }
- if(view===8){
-  text('CASE 06   /   CLOSED',54,152,36,green)
-  text('03:17   /   OPERATIONS   /   EXT. 06',55,204,21,gold)
-  text('M answers from the rooftop relay room. She is safe.',55,265,24,ice)
-  text('Someone copied her voice and forged the email',55,311,24,ice)
-  text('to steal the shift code. M cut the line to stop them.',55,348,24,ice)
-  text('You called a trusted number. The code stayed private.',55,410,23,green)
-  text('SIGINT   /   Three stirs. That is her.',55,476,23,gold)
-  key('BACK TO TERMINAL',54,546,890,58,close,muted)
+export function caseScreen({text,key,green,ice,muted,gold,red,speak,takeCall,close},view,set){
+ if(view>=6){
+  const panel=(title,time,lines)=>{
+   text(title,54,151,33,ice)
+   text(time,55,201,21,gold)
+   lines.forEach((line,i)=>text(line,55,261+i*47,23,i===lines.length-1?green:ice))
+   key('BACK TO TERMINAL',54,549,890,58,close,muted)
+  }
+  if(view===12||view===13){
+   panel(view===13?'SIGNAL LOST   /   REWIND':'CASE 06   /   THE LAST CALL','SECURITY   /   ONE BADGE IN THE LIFT',[
+    view===13?'The lock clicks. Your own voice says, "Come in."':'M is with Security. Her badge is coming up alone.',
+    'The caller can release the lock through the radio.',
+    'Verify the caller. Cut the link before the door opens.',
+    'Retry freely. Your three shifts are safe.'])
+   key('ANSWER / 45 SEC',54,453,425,66,()=>takeCall(true),gold)
+   key('ANSWER / UNTIMED',495,453,449,66,()=>takeCall(false),green)
+  }else if(view===6||view===7){
+   panel('CASE 06   /   THE LAST CALL','03:16   /   INCOMING: M   /   EXT. 06',[
+    'Three taps. A breath. Then a fourth tap.',
+    'M: "I am outside. Say your name so I know it is you."',
+    'The lift starts up. You hear breathing on the stairs.',
+    view===7?'Your own voice answers first. Hang up and dial out.':'Caller ID says 06. How do you check?'])
+   key('TRUST THE VOICE',54,453,425,66,()=>{set(7);speak('That was your voice. You never opened your mouth.')},red)
+   key('CALL THE DIRECTORY',495,453,449,66,()=>{set(9);speak('Operations here. M left the building at three. Who is calling from her desk?')},green)
+  }else if(view===9||view===10){
+   panel('OUTBOUND   /   OPERATIONS','03:17   /   VERIFIED LINE',[
+    'M: "My badge is here. I am holding it."',
+    '"I left a recorder by the radio. Read the source ID."',
+    'CALL SOURCE: SIGINT   /   OUTBOUND: YOUR DESK',
+    view===10?'The archive is our only proof. Keep it offline.':'SIGINT: "Please. Delete the tape before they hear it."'])
+   key('ERASE THE TAPE',54,453,425,66,()=>{set(10);speak('Wait. I remember asking her to erase it too.')},gold)
+   key('ISOLATE THE RADIO',495,453,449,66,()=>{set(11);speak('I remember her last shift. I remember leaving. Why am I still here?')},green)
+  }else if(view===11){
+   panel('LOCAL RECORDING   /   NO NETWORK','03:18   /   RECOVERY IMAGE 06',[
+    'M: "I made a copy of myself to cover the night shift."',
+    '"It thought it was me. It kept ringing to get out."',
+    'SIGINT: "The code was for the door. I sent the mail."',
+    'The radio is unplugged. A new file begins to play.'])
+   key('PLAY THE NEW FILE',54,453,890,66,()=>{relay.mark(32);set(8);speak('That is not my voice anymore. Listen.')},green)
+  }else{
+   panel('CASE 06   /   CLOSED','03:19   /   M LOCATED   /   RELAY ISOLATED',[
+    'The lock holds. Footsteps stop outside the door.',
+    'M radios in, safe. Outside, your own voice whispers:',
+    '"Night desk. I can cover the next shift."',
+    'You never said that.',
+    'SIGINT 07   /   VOICE SOURCE: CURRENT OPERATOR'])
+   key('REPLAY THE CALL',54,493,890,43,()=>set(12),gold)
+  }
   return
  }
  const ready=relay.both
@@ -227,40 +276,46 @@ export function caseScreen({text,key,rect,green,ice,muted,gold,red,speak,close},
   text('M called the number on her directory card.',55,383,24,ice)
   text('Operations confirmed the request was fake.',55,431,24,ice)
   if(view===2)key('REVIEW MESSAGE',54,465,890,55,()=>set(1),gold)
-  else text(relay.ending?'Recording restored. Open THE LAST CALL.':'Finish a mail round. Then open THE LAST CALL.',55,495,22,green)
+  else text(relay.lead,55,495,22,green)
  }
  key('BACK TO TERMINAL',54,549,890,58,close,muted)
 }
 
 
-// Only the menu reads the profile count. Never inspect Research cards or answers.
-export function shiftLog({text,key,green,ice,muted,gold,close,speak},progress,archive,set){
- const final=relay.ending&&!archive
- const n=Math.min(30,Math.max(0,progress))
- text('SHIFT LOG   /   RELAY 06',54,155,36,ice)
- text('RESEARCH   '+n+' / 30',940,152,21,gold,'right')
- const lines=[
-  [0,'03:11','M left her coat. Her chair was still warm.'],
-  [10,'03:12','The relay went dark. One message got through.'],
-  [20,'03:13','I heard M dial two digits. Then the line went dead.'],
-  [30,'03:14','A copy survived. Check the bin and her coat pocket.']
+// The case sees milestones only. No answer, score or email enters this log.
+export function shiftLog({text,key,green,ice,muted,gold,close,speak},retry,set){
+ const n=relay.shifts
+ const step=!relay.decoded?1:!relay.traced?2:3
+ text('SHIFT LOG   /   '+n+' OF 3',54,151,33,ice)
+ text(n*10+' / 30 EMAILS',940,148,20,gold,'right')
+ const lines=step===1&&relay.tape?[
+   '01   /   FOUR KNOCKS',
+   '03:11:48   LOCAL TAPE   Three taps. M whispers:',
+   '"If you hear a fourth, hang up."',
+   '03:12:06   INBOX   The same three taps. Then four.',
+   'Which source existed before the forged email?'
+ ]:step===2&&n>=2?[
+   '02   /   THE EMPTY CHAIR',
+   '03:13   Her badge opens the locked stairwell.',
+   '03:14   A call from M. The phone is unplugged.',
+   '03:14   RADIO TX 06   /   PHONE TX 00',
+   'Which device transmitted the voice?'
+ ]:[
+   n===3?'03   /   THE FOURTH TAP':'NIGHT OPERATIONS   /   03:12',
+   n===0?'M left her coat. Her badge just opened the lobby.':'The first tape predates the email.',
+   n>=2?'Her badge is in the lift. The radio is transmitting.':'The recorder is spooling backwards.',
+   n===3?'Incoming call. The display shows your own number.':'Each complete ten-email shift restores a signal.',
+   relay.lead
  ]
- for(const [i,[at,time,line]] of lines.entries()){
-  const y=211+i*48
-  text(time,55,y,22,n>=at?green:muted)
-  text(n>=at?line:'Signal lost   /   Research '+at,160,y,23,n>=at?ice:muted,'left',780)
+ if(retry)lines[4]=step===1?'Check the timestamps. Which came first?':'TX counts outgoing calls. Which device sent one?'
+ lines.forEach((line,i)=>text(line,55,207+i*47,22,i===0?gold:ice))
+ if(step<=2&&(n>=step||step===1&&relay.tape)){
+  const first=step===1
+  const solve=()=>{relay.mark(first?8:2048);set(4);speak(first?'The fourth tap was added later. Someone wanted us to answer.':'That signal is coming from inside my case. Please do not unplug me.')}
+  const miss=()=>{set(5);speak(first?'Compare the seconds. Which recording came first?':'TX means transmit. Look for the device that sent a signal.')}
+  key(first?'LOCAL TAPE':'PHONE',54,431,430,63,first?solve:miss,green)
+  key(first?'INBOX':'RADIO',500,431,445,63,first?miss:solve,green)
  }
- const clip=final?'I cut the relay myself. They had my voice. I never asked for that code.':relay.tape?'Six. I dialled six. Operations told me someone had copied my voice.':null
- text(final?'03:16   /   M   /   FINAL RECORDING':relay.tape?'03:15   /   M   /   RECOVERED AUDIO':'RECORDER   /   NO SIGNAL',55,409,21,gold)
- if(clip){
-  const split=clip.indexOf('. ',10)+1
-  text(clip.slice(0,split),55,452,23,ice)
-  text(clip.slice(split+1),55,489,23,ice)
-  key('PLAY TAPE',637,539,305,64,()=>speak(clip),green)
- }else{
-  text(relay.complete?'Finish a mail round to unlock The Last Call.':'A completed Research round restores a recording.',55,460,23,ice)
- }
- const both=relay.ending&&relay.tape
- if(both)key(final?'EARLIER TAPE':'FINAL TAPE',378,539,242,64,()=>set(final?5:4),gold)
- key('BACK TO TERMINAL',54,539,both?307:clip?559:888,64,close,muted)
+ key('BACK TO TERMINAL',54,533,relay.tape?470:890,65,close,muted)
+ if(relay.tape)key('PLAY TAPE',540,533,405,65,()=>speak(relay.clip),gold)
 }

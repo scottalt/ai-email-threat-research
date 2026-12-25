@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // Cosmetic case progress only. Never use these player-editable flags for
 // authorization, scores, unlocks, study participation or rewards.
 const prefix = 'tt_case06_';
-const bits = [1, 2, 4, 8, 16, 32, 64, 128];
+const bits = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048];
 function checkpoint(data: Record<string, unknown>) {
   const token = data[prefix + 'run'];
   const run = typeof token === 'string' && /^[0-9a-f-]{36}$/.test(token) ? token : 'initial';
@@ -32,7 +32,7 @@ async function handle(request: NextRequest) {
   if (request.headers.get('content-type') !== 'application/json')
     return new NextResponse(null, { status: 415 });
   const body = await request.json().catch(() => null);
-  if (!body || !Number.isInteger(body.flags) || body.flags < 0 || body.flags > 255 ||
+  if (!body || !Number.isInteger(body.flags) || body.flags < 0 || body.flags > 4095 ||
       typeof body.reset !== 'boolean') return new NextResponse(null, { status: 400 });
   if (body.run !== current.run) return NextResponse.json(current, { status: 409, headers });
 

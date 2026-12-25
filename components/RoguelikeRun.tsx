@@ -298,6 +298,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
         setGimmick(data.gimmick ?? null);
         setSecondaryGimmick(data.secondaryGimmick ?? null);
         setGimmicks([data.gimmick ?? null]);
+        setEvidence(null);
         setCards(data.cards ?? []);
         setAssignments(data.assignments ?? []);
         setCardIndex(0);
@@ -1364,7 +1365,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
           />)}
 
           {/* Answer buttons — phishing left, legit right (matches main game) */}
-          <div data-verdict="" className="flex gap-3">
+          {(!currentCard.evidence || evidence !== null) && <div data-verdict="" className="flex gap-3">
             <button
               onClick={() => handleAnswer('phishing')}
               aria-label="Mark as phishing"
@@ -1380,7 +1381,7 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
             >
               [ LEGIT ]
             </button>
-          </div>
+          </div>}
 
           {/* Back link */}
           <button

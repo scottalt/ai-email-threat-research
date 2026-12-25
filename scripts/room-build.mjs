@@ -1,5 +1,5 @@
 const defaultBranches = new Set([
-  'dev', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance',
+  'feat/case06-shifts', 'dev', 'feat/dev-office-default', 'feat/office-warmup', 'feat/signin-performance',
   'feat/monitor-performance', 'feat/room-release-checks', 'feat/office-readiness', 'feat/dev-release-validation', 'feat/release-rehearsal', 'feat/office-atmosphere', 'feat/signin-motion', 'feat/stand-motion',
 ]);
 

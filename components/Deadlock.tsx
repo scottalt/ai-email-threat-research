@@ -20,6 +20,7 @@ export function Incident({ title, body, breach, bonus, check, pick, choose }: {
   check: { prompt: string; options: string[] }; pick: string | null; choose: (value: string | null) => void;
 }) {
   const [log, request] = body.split('\n\nLATEST REQUEST\n');
+  const answered = pick !== null;
   return <section className={styles.case} data-risk={breach}>
     <header>
       <svg viewBox="0 0 64 64" aria-hidden="true" stroke="currentColor" fill="none">
@@ -35,11 +36,14 @@ export function Incident({ title, body, breach, bonus, check, pick, choose }: {
       <div><b>LATEST REQUEST</b><p>{request}</p></div>
     </div>
     <fieldset>
-      <legend>OPTIONAL · +{EVIDENCE_BONUS} INTEL WITH CORRECT VERDICT</legend>
+      <legend>1 / VERIFY THE LOG / +{EVIDENCE_BONUS} INTEL WITH CORRECT VERDICT</legend>
       <p>{check.prompt}</p>
       <div>{check.options.map(option => <button key={option} type="button" aria-pressed={pick === option}
-        onClick={() => choose(pick === option ? null : option)}>{option}</button>)}</div>
+        onClick={() => choose(option)}>{option}</button>)}</div>
+      <button type="button" aria-pressed={pick === ''} onClick={() => choose('')}>Skip bonus question</button>
     </fieldset>
-    <p className={styles.hint}>SIGINT // Trust the two log entries. Classify the latest request.</p>
+        <p className={styles.hint} role="status">{answered
+      ? '2 / Is the latest request phishing or legitimate?'
+      : 'Choose an answer above, or skip the bonus to classify the request.'}</p>
   </section>;
 }
