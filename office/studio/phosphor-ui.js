@@ -524,6 +524,8 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     k.run()
     if(state?.phase==='start'&&k.name!=='ASK SIGINT')pocket.scrollTop=0
     hover = ''
+    // Standing hides the controls. The sit-down handler redraws them.
+    if(k.run===standUp&&document.body.hasAttribute('data-walk'))return
     draw()
     sync()
   }

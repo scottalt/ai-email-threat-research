@@ -264,6 +264,7 @@ export function* buildOffice({
   // One cached shadow projection per overhead fitting. The cool light
   // grazes the rack; the warm beam crosses the desk and chair.
   yield
+  let entering=false
   const roomKeys=[]
   function overhead(color,power,x,z,tx,ty,tz,angle){
     const spot=put(new SpotLight(color,power,23,angle,.72,2),x,5.96,z,C)
@@ -1384,7 +1385,7 @@ export function* buildOffice({
   function fr(e, t) {
     dr(pn.lastChild, e, t)
   }
-  function pr(e) {
+  function pr(e, walking=false) {
     walker.stop()
     ;((root.querySelector(`#desk-line`).textContent = ``),
       (ei = null),
@@ -1399,15 +1400,14 @@ export function* buildOffice({
         { Files: `lamp`, Phone: `lamp`, Rack: `radio`, Tape: `radio` }[e] ||
           `office`,
       ),
-      still() ||
+      walking || still() ||
         or.parentNode
           .querySelector(`canvas`)
           .animate(
             [{ filter: `blur(3px) brightness(.62)` }, { filter: `none` }],
             { duration: 340 },
           ),
-      mr(),
-      refresh())
+      walking ? walker.start() : (mr(), refresh()))
   }
   function mr() {
     pn.innerHTML = `<nav></nav><div></div>`
@@ -1637,6 +1637,13 @@ export function* buildOffice({
             (q.rotation.x = t * 10))
         }
         if(chair.visible!==walking)renderer.shadowMap.needsUpdate=true
+        // The seated view hides the whole room. Reuse its last overhead
+        // shadows for one frame on return, then refresh at the new pose.
+        if(walking&&entering&&!still()&&roomKeys.every(light=>light.shadow.map)){
+          renderer.shadowMap.needsUpdate=false
+          requestAnimationFrame(()=>{if(!disposed)renderer.shadowMap.needsUpdate=true})
+        }
+        entering=false
         chair.visible=walking
         if(clock(n,relay.closed)&&idle)send('office-sfx','tick')
         walker.camera(Z)
@@ -1645,7 +1652,8 @@ export function* buildOffice({
         return Z
       },
       room: C,
-      open(e) {
+      open(e, walking=false) {
+        entering=walking
         if(!walker){
           root.querySelector('main').append(or)
           walker=operator({root,refresh,still,interact})
@@ -1655,10 +1663,10 @@ export function* buildOffice({
           (on = C.visible = !0),
           (or.hidden = !1),
           (hn = performance.now()),
-          gt(),
+          !ht.userData.liveMaterial && gt(),
           (ht.material = powered()?(ht.userData.liveMaterial??X):glass),
           (nextFace=hn+1100),
-          pr(`Desk`),
+          pr(`Desk`, walking),
           (crossing=-Infinity),
           (nextEvent=relay.closed?12:35+Math.random()*27))
       },
