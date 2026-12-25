@@ -1383,6 +1383,8 @@ export function RoguelikeRun({ onBack, onPlayAgain }: Props) {
             </button>
           </div>}
 
+          <p className="text-center text-xs text-[var(--c-muted)]">Brand names are used for realism only. No affiliation or endorsement.</p>
+
           {/* Back link */}
           <button
             onClick={onBack}
