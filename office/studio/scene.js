@@ -518,6 +518,9 @@ export function createScene(canvas,screen,root=document.body){
    lightning.position.x=2+(strike.x-895)*.022
    renderer.shadowMap.needsUpdate=true
   }
+  // Reuse the initialized shadow map while the storm light is dark.
+  // A new strike requests its own shadow pass above.
+  lightning.shadow.autoUpdate=!lightning.shadow.map||light>0
   lightning.intensity=light*3.8
   if(light>.10&&qualityMode!=='Eco'){
    lightning.position.x=2+(strike.x-895)*.022+.22*Math.sin(time*11)

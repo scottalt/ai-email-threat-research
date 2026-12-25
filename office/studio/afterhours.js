@@ -19,8 +19,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
  tray.prepend(walk)
  walk.onclick=()=>{
   if(tools.hidden)toggle.click()
-  open('office')
-  panel.querySelector('nav button').click()
+  open('office',true)
  }
  const caption=document.createElement('output')
  caption.id='desk-line';tray.append(caption)
@@ -163,7 +162,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
    return annex.room
   }
  }
- function open(id){
+ function open(id,walking=false){
   if(!still()&&active!==id&&active!=='office'&&id!=='office')root.querySelector('canvas').animate([{filter:'blur(4px) brightness(.62)',scale:'1.06'},{filter:'none',scale:'1'}],{duration:390,easing:'ease-out'})
   if(active==='office')annex?.close()
   settle();active=id;caption.textContent='';panel.hidden=!id
@@ -173,7 +172,7 @@ export function afterHours({world,memory,remember,root,mesh,mat,texture,box,desk
   panel.replaceChildren()
   if(id==='office'){
    while(!annex)buildBatch()
-   annex.open(panel)
+   annex.open(panel,walking)
   }
   if(id==='cup'||id==='disk'){
    const button=document.createElement('button')

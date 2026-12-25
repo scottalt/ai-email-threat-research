@@ -123,6 +123,30 @@ try {
      const cycles=process.argv.includes('--soak')?10:2;
      const cdp=await page.context().newCDPSession(page);
      const started=Date.now();
+     // Measure completion of GPU work, not just the walk HUD appearing.
+     await page.addInitScript(()=>{
+       let began;
+       window.addEventListener('click',event=>{
+         if(event.target.closest('#walk-office,[data-route=story]'))began??=performance.now();
+       },true);
+       window.walkTimes=[];
+       const proto=WebGL2RenderingContext.prototype;
+       const fence=proto.fenceSync;
+       proto.fenceSync=function(...args){
+         if(began!=null&&document.body.hasAttribute('data-walk')){
+           const start=began;
+           began=null;
+           const sync=fence.apply(this,args);
+           const check=()=>{
+             if(this.clientWaitSync(sync,0,0)===this.TIMEOUT_EXPIRED)return requestAnimationFrame(check);
+             this.deleteSync(sync);
+             window.walkTimes.push(Math.round(performance.now()-start));
+           };
+           requestAnimationFrame(check);
+         }
+         return fence.apply(this,args);
+       };
+     });
      let documents=0;
      page.on('request',request=>{
        if(new URL(request.url()).pathname==='/office/index.html')documents++;
@@ -139,6 +163,8 @@ try {
      await office.locator('button[data-route=story]').click();
      for(let i=0;i<cycles;i++){
        await office.locator('body[data-walk]').waitFor({state:'attached'});
+       await expect.poll(()=>body.evaluate(()=>window.walkTimes.length),{timeout:15000,intervals:[25]}).toBe(i+1);
+       console.log('Stand to GPU frame (ms)',await body.evaluate(()=>window.walkTimes.at(-1)));
        if(!i){
          await office.locator('#incoming-radio div[aria-label*=SIGINT]').waitFor();
          await page.screenshot({path:'test-results/walk-glass.png'});
