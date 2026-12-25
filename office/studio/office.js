@@ -1114,6 +1114,7 @@ export function* buildOffice({
     lastEvent=-1,
     crossing=-Infinity,
     heardClock=false,
+    lastEncounter=0,
     hn = 0,
     _n = 0,
     er = 1,
@@ -1256,11 +1257,11 @@ export function* buildOffice({
       }
       if(id==='Tape'){
         tr=!tr;send('desk-click')
-        if(tr){rn=performance.now();send('office-sfx','line');react('recorder',relay.ending?'M / I cut the relay myself. They had my voice. I never asked for that code.':relay.tape?'M / Six. I dialled six. Operations told me someone had copied my voice.':'October twelfth. Test one. Can you hear me before I speak?')}
+        if(tr){rn=performance.now();send('office-sfx','line');react('recorder',relay.tape?'M / '+relay.clip:'October twelfth. Test one. Can you hear me before I speak?')}
         return
       }
       if(id==='Door'){
-        if(!doorTime){doorTime=1.1;send('desk-click');react('lock','Locked. Your shift is in here.')}
+        if(!doorTime){doorTime=1.1;send('desk-click');react('lock',relay.closed?'A voice outside is asking me to let you in. But you are here.':relay.shifts>=2?'Something on the other side just let go of the handle.':'Locked. Is that your shadow under the door?')}
         return
       }
       deskAction.use(id)
@@ -1609,8 +1610,19 @@ export function* buildOffice({
             !root.querySelector('dialog[open],#operator[data-reading],#incoming-radio,#desk-line:not(:empty),#pocket:not([hidden])')
           nextEvent=n+(free?73+Math.random()*64:12)
           if(free&&relay.closed){
-            if(!heardClock)react('relay-clock','Listen. That clock was stuck at 03:12 for weeks. Now it agrees with me.')
+            if(!heardClock)react('relay-clock','Someone is counting the seconds on the other side of the door.')
             heardClock=true
+          }else if(free&&relay.shifts>lastEncounter){
+            lastEncounter=relay.shifts
+            if(lastEncounter===1){
+              send('office-sfx','ring')
+              react('wire','The phone is ringing. I watched M unplug it.')
+            }else{
+              crossing=n
+              doorTime=1.1
+              send('office-sfx','knock')
+              react('wire','Do not touch the handle. Someone is trying it from the other side.')
+            }
           }else if(free){
             lastEvent=(lastEvent+1+Math.floor(Math.random()*3))%4
             if(lastEvent===0)crossing=n
@@ -1620,7 +1632,7 @@ export function* buildOffice({
             }
             if(lastEvent===2){
               send('office-sfx','ring')
-              react('wire',relay.both?'Let it ring. Call Operations yourself on 06.':'One ring. M used to do that so I knew she got home.')
+              react('wire',relay.shifts>=2?'That phone is disconnected. Do not pick up.':relay.both?'Let it ring. Call Operations yourself on 06.':'One ring. M used to do that so I knew she got home.')
             }
             if(lastEvent===3)react('wire',relay.both?'I keep thinking about the address on that scrap.':'She always left the lamp on for whoever came in next.')
           }
@@ -1668,7 +1680,7 @@ export function* buildOffice({
           (nextFace=hn+1100),
           pr(`Desk`, walking),
           (crossing=-Infinity),
-          (nextEvent=relay.closed?12:35+Math.random()*27))
+          (nextEvent=relay.closed?12:relay.shifts>lastEncounter?4:35+Math.random()*27))
       },
       close() {
         walker.stop()

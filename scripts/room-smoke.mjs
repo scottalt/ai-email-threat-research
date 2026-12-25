@@ -8,7 +8,7 @@ const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-
 const player = {id:'fixture',authId:'fixture',displayName:'TESTER',background:'technical',
   researchGraduated:true,researchAnswersSubmitted:30,researchSessionsCompleted:3,
   totalSessions:6,xp:950,level:3,achievements:[],featuredBadges:[],themeId:'phosphor',
-  seenMoments:['first_freeplay','pvp_unlock','first_daily','first_research','research_complete','daily_unlock']};
+  seenMoments:['first_session_complete','first_correct','first_freeplay','pvp_unlock','first_daily','first_research','research_complete','daily_unlock']};
 const deck = Array.from({length:10},(_,i)=>({_idx:i,id:'demo'+i,type:'email',
  from:'Example <sender@example.invalid>',subject:'Training card '+i,body:'Local example '+i,difficulty:'easy',authStatus:'unverified'}));
 try {
@@ -16,7 +16,7 @@ try {
  const entryScenarios = ['missingOffice','deskAccess','deskWalk','classic','phoneEntry','deskEntry','phoneAccess','phoneMystery','phoneSkip','phoneSave','phoneOffice'];
  const modeScenarios = ['phoneModes','wideModes','deadlock'];
  const suites = {
-   '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
+   '--brand':['deskBrand'], '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--story-study':['phoneStudyCase'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
    '--transition':['deskAccess','phoneMystery'], '--signin':['deskAccess','phoneAccess'],
    '--disabled':['disabled','disabledDesk','phoneDisabled'], '--modes':modeScenarios, '--entry':entryScenarios,
  };
@@ -64,7 +64,7 @@ try {
     }
     return route.fulfill({json:cloud});
    }
-   if(path==='/api/player')json=['research','phoneResearch','phoneEntry','deskEntry'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
+   if(path==='/api/player')json=['phoneStudyCase','research','phoneResearch','phoneEntry','deskEntry'].includes(scenario)?{...player,researchGraduated:false,researchAnswersSubmitted:3,researchSessionsCompleted:0,seenMoments:[...player.seenMoments,'research_brief']}:player;
    if(path.includes('leaderboard'))json=[];
    if(path==='/api/cards/research'){deals.push('research');json=deck}
    if(path==='/api/cards/freeplay'){deals.push(url.searchParams.get('sessionId'));json=deck}
@@ -75,9 +75,10 @@ try {
     if(path==='/api/roguelike/start')json={runId:'local',currentFloor:0,totalFloors:5,lives:3,maxLives:3,intel:10,score:0,cards:deck.slice(0,3)};
     if(path==='/api/roguelike/local/answer')json={correct:true,cardScore:15,lives:3,intel:15,score:15,streak:1,explanation:'Training',floorCleared:false};
     if(scenario==='deadlock'){
-     const floor=n=>({runId:'local',operationName:'TEST',currentFloor:n,totalFloors:5,lives:3,maxLives:3,intel:10,score:answers*15,cards:deck.slice(0,5)});
+     const floor=n=>({runId:'local',operationName:'TEST',currentFloor:n,totalFloors:5,lives:3,maxLives:3,intel:10,score:answers*15,cards:[...deck.slice(0,4),{...deck[4],subject:'Ghost Badge',body:'Lost badge.\nIn person only.\n\nLATEST REQUEST\nSend a PIN.',evidence:{prompt:'How can badge 61 be reissued?',options:['By phone','In person','By email']}}]});
      if(path==='/api/roguelike/start')json=floor(0);
      if(path.endsWith('/local/answer')){
+      if(answers%5===4)assert.equal(req.postDataJSON().evidence,answers===9?undefined:'In person');
       answers++;
       json={...json,score:answers*15,floorCleared:answers%5===0,floorsCleared:Math.floor(answers/5),status:'active',streak:answers};
      }
@@ -115,6 +116,17 @@ try {
      await expect(page.locator('[data-mode=free]')).toBeVisible({timeout:8000});
      await expect(page.locator('iframe[data-office-room]')).toHaveCount(0);
      assert.ok(assets.includes('/office/index.html'));
+     assert.deepEqual(errors,[]);
+     console.log('PASS',scenario);
+     continue;
+   }
+   if(scenario==='deskBrand'){
+     await page.goto(base+officePath);
+     const office=page.frameLocator('iframe[data-office-room]');
+     await office.getByRole('button',{name:/START FREEPLAY/}).press('Enter',{timeout:60000});
+     await office.getByRole('button',{name:'2x LIKELY'}).waitFor();
+     await expect(office.locator('.raster')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
+     await page.screenshot({path:'test-results/office-brand.png'});
      assert.deepEqual(errors,[]);
      console.log('PASS',scenario);
      continue;
@@ -220,6 +232,13 @@ try {
        for(let i=1;i<=5;i++){
          await page.getByText('TAP TO START').click();
          for(let j=0;j<5;j++){
+           await expect(page.getByText('Brand names are used for realism only. No affiliation or endorsement.',{exact:true})).toBeVisible();
+           if(j===4){
+             await page.getByText('How can badge 61 be reissued?').waitFor();
+             assert.equal(await button('Mark as phishing').count(),0);
+             await button(i===2?'Skip bonus question':'In person').click();
+             await page.getByText(/Is the latest request phishing/).waitFor();
+           }
            await button('Mark as phishing').click();
            await button(/Continue to next (card|floor)/).click();
          }
@@ -270,9 +289,9 @@ try {
      console.log('PASS',scenario);
      continue;
    }
-   if(scenario==='phoneCase'||scenario==='phoneFresh'){
+   if(['phoneStudyCase','phoneCase','phoneFresh'].includes(scenario)){
      // Saved game with both physical clues and the operator briefing already collected.
-     if(scenario==='phoneCase')cloud.flags=195;
+     if(scenario!=='phoneFresh')cloud.flags=195;
      const office=page.frameLocator('iframe[data-office-room]');
      const tap=name=>office.getByRole('button',{name,exact:true}).tap({timeout:16000});
      await page.goto(base+officePath);
@@ -316,22 +335,56 @@ try {
      await tap('CASE 06 / 03:12');
      await tap('CALL EXT. 06');
      await tap('BACK TO TERMINAL');
-     await tap('START FREEPLAY   >');
-     for(let i=0;i<10;i++){
-       await tap('2x LIKELY');
-       await tap('PHISHING');
-       await tap(i===9?'DEBRIEF   >':'NEXT MESSAGE   >');
+     for(let shift=1;shift<=3;shift++){
+       if(scenario==='phoneStudyCase'){
+         await tap('RESEARCH MODE   >');
+         for(let i=0;i<10;i++){
+           await page.getByRole('button',{name:/likely/i}).first().tap({timeout:10000});
+           await page.locator('[data-answer=phishing]').tap({timeout:10000});
+           await page.locator('[data-room-feedback] [data-room-key]').tap({timeout:10000});
+         }
+         await page.locator('[data-return-to-desk]').tap({timeout:10000});
+       }else{
+         await tap('START FREEPLAY   >');
+         for(let i=0;i<10;i++){
+           await expect(office.locator('#pocket')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
+           await tap('2x LIKELY');
+           await tap('PHISHING');
+           await expect(office.getByRole('button',{name:/NEXT MESSAGE|DEBRIEF/})).toBeVisible();
+           await expect(office.locator('#pocket')).toContainText('Brand names are used for realism only. No affiliation or endorsement.');
+           await tap(i===9?'DEBRIEF   >':'NEXT MESSAGE   >');
+         }
+         await tap('RETURN TO TERMINAL');
+       }
+       await expect.poll(()=>cloud.flags&(128<<shift)).toBe(128<<shift);
+       if(shift<3){
+         assert.equal(cloud.flags&16,0);
+         await tap('SHIFT LOG / '+shift+' OF 3');
+         await tap(shift===1?'INBOX':'PHONE');
+         await tap(shift===1?'LOCAL TAPE':'RADIO');
+         await tap('BACK TO TERMINAL');
+       }
+       console.log('Shift cleared',shift);
      }
-     await tap('RETURN TO TERMINAL');
      await tap('THE LAST CALL');
+     await tap(scenario==='phoneStudyCase'?'ANSWER / UNTIMED':'ANSWER / 45 SEC');
+     if(scenario==='phoneFresh'){
+       await expect(office.locator('#pocket')).toContainText('SIGNAL LOST',{timeout:60000});
+       assert.equal(cloud.flags&32,0);
+       await tap('ANSWER / UNTIMED');
+     }
      await tap('TRUST THE VOICE');
      assert.equal(cloud.flags&32,0);
      await tap('CALL THE DIRECTORY');
+     await tap('ERASE THE TAPE');
+     await tap('ISOLATE THE RADIO');
+     await tap('PLAY THE NEW FILE');
+     await expect(office.locator('#pocket')).toContainText('SIGINT 07');
      await tap('BACK TO TERMINAL');
      await office.getByRole('button',{name:'CASE 06 / CLOSED'}).waitFor();
      await expect.poll(()=>cloud.flags&52).toBe(52);
-     assert.deepEqual([deals.length,checks.length,errors],[1,10,[]]);
-     console.log('PASS case closure after one complete round');
+     assert.deepEqual([deals.length,checks.length,errors],[3,30,[]]);
+     console.log('PASS case closure after three complete shifts');
      continue;
    }
    if(scenario==='phoneSave'){

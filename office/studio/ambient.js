@@ -114,6 +114,19 @@ export function ambience(ctx,onTraffic) {
  }
  toggle.equipment=kind=>{
   if(!active)return
+  if(kind==='knock'){
+   // Three taps on wood, then an answer from the opposite wall.
+   for(const delay of [0,.28,.56,1.7]){
+    const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner()
+    p.pan.value=delay>1?.65:-.48
+    o.frequency.setValueAtTime(delay>1?208:177,t)
+    o.frequency.exponentialRampToValueAtTime(83,t+.095)
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.004)
+    g.gain.exponentialRampToValueAtTime(.0001,t+.17)
+    o.connect(g).connect(p).connect(volume);o.start(t);o.stop(t+.18)
+   }
+   return
+  }
   if(kind==='tick'){
    const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain()
    o.frequency.setValueAtTime(1260,t);o.frequency.exponentialRampToValueAtTime(430,t+.018)

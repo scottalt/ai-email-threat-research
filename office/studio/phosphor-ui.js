@@ -34,6 +34,8 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   const pocket=document.createElement('div')
   pocket.id='pocket'
   el.parentElement.append(pocket)
+  const brandNotice='Brand names are used for realism only. No affiliation or endorsement.'
+  const showNotice=()=>state?.mode!=='research'&&['playing','feedback','summary'].includes(state?.phase)
   const compact=()=>innerWidth/innerHeight<=1.1
   let parts=[],buttonText=false
   const action = (name, n) => window.command?.(name, n)
@@ -124,10 +126,10 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       return
     }
     text('M left her coat here. At 03:12, the relay went dark.',68,202,25,ice)
-    text('One message got through. I want to know why.',68,241,25,ice)
+    text('Her badge just opened the lobby. Who is wearing it?',68,241,25,ice)
     text('Read each email. Set your confidence first,',68,298,24,green)
     text('then choose PHISHING or LEGIT.',68,334,24,green)
-    text(study?'Start Research. Check the Shift Log after your round.':'Start Freeplay. Open the Shift Log for M’s trail.',68,386,22,gold)
+    text(study?'Three ten-email shifts. Check Shift Log after each.':'Three Freeplay rounds. Open Shift Log after each.',68,386,22,gold)
   }
   function skyline() {
     c.save()
@@ -181,12 +183,43 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   }
   let caseView=0, restored=false
   let nudge, reminded=false, researchReturn=false, lastMiss=-2
+  const sound=detail=>document.body.dispatchEvent(new CustomEvent('office-sfx',{detail}))
+  let remaining=0, clock
+  function setScene(view){
+    caseView=view
+    if(![6,7,9,10].includes(view)){
+      clearInterval(clock)
+      remaining=0
+    }
+  }
+  function takeCall(timed){
+    setScene(6)
+    sound('knock')
+    if(!timed)return
+    remaining=45
+    clock=setInterval(()=>{
+      if(!mystery||state?.phase!=='start'||![6,7,9,10].includes(caseView)){
+        clearInterval(clock);return
+      }
+      if(document.hidden||document.body.hasAttribute('data-paused'))return
+      remaining--
+      if(!remaining){
+        setScene(13);sound('line');draw();sync()
+        return
+      }
+      if([30,15,5].includes(remaining))sound('knock')
+      // Keep focus, scroll and touch targets stable while time passes.
+      draw()
+      const readout=pocket.querySelector('[data-countdown]')
+      if(readout)readout.textContent=countdown()
+    },1000)
+  }
+  function countdown(){
+    return (remaining>30?'LIFT RISING':remaining>15?'YOUR FLOOR':remaining>5?'HALLWAY':'AT THE DOOR')+' / '+remaining+'s'
+  }
   function nextLead(progress){
     if(!mystery)return progress<30?'Select Research to begin a round.':'Pick Freeplay for another round or try Daily.'
-    if(relay.closed)return 'M is safe. Open Case 06 to revisit the ending.'
-    if(relay.ending)return 'Open The Last Call to find M.'
-    if(relay.complete)return 'Finish a mail round to unlock The Last Call.'
-    if(progress<30&&!relay.both&&!relay.paper&&!relay.card)return relay.tape?'Open Shift Log. I found M on the recording.':'Start Research. I can recover a tape after the round.'
+    if(relay.closed||relay.complete)return relay.lead
     if(relay.both)return 'Open Case 06. Compare the printout with the directory.'
     if(!relay.paper)return 'Look under the desk. M left a printout by the bin.'
     return 'Try the coat by the door. M kept a card in the pocket.'
@@ -198,9 +231,10 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   function ask(){
     clearTimeout(nudge)
     if(state.phase==='start'){
+      if(caseView===9||caseView===10)return speak('Keep the recording. Cut the source off from the door lock.')
       if(caseView===6||caseView===7)return speak('Use a number you already trust. A voice alone is not proof.')
       if(caseView===2)return speak('Read both addresses. Where would your reply actually go?')
-      if([4,5].includes(caseView)&&relay.tape)return speak('Press Play Tape. I saved the recording here.')
+      if(caseView===4&&relay.tape)return speak(!relay.decoded?'Check the seconds on both recordings.':!relay.traced&&relay.shifts>=2?'TX means transmit. Which device actually sent the voice?':relay.lead)
       if(firstShift||details)return speak('Set your confidence before you decide. You can change it until you answer.')
       return speak(nextLead(state.progress))
     }
@@ -220,7 +254,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     clearTimeout(nudge)
     if(previous)silence()
     if(data.phase==='start'){
-      if(researchReturn){researchReturn=false;speak(relay.ending?nextLead(data.progress):'I found M on the tape. Open Shift Log to listen.',null,'quiet')}
+      if(researchReturn){researchReturn=false;sound('ring');speak(nextLead(data.progress),null,'quiet')}
       else if(!firstShift&&previous===''&&mystery)speak(nextLead(data.progress))
     }
     if(data.phase==='playing'){
@@ -242,6 +276,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
     if(data.phase==='summary'){
       const miss=data.results?.findIndex(r=>!r.correct)??-1
+      if(mystery&&!relay.closed)sound(relay.shifts===3?'ring':'knock')
       if(restored)say(["It sounds like her. Open The Last Call. Let's make sure.",'quiet'])
       else if(miss>=0)say(['I bookmarked message '+(miss+1)+' for us. Pick its number to review it.','soft'])
       else say(["Perfect. Give me a second. I've never had to polish this many green lights.",'bright'])
@@ -275,21 +310,22 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       wide = !wide
       scene.setView(wide ? 'title' : 'app', reduced)
     })
-    if(mystery&&phase==='start')key('STAND UP',781,41,159,44,standUp,gold)
+    if(mystery&&phase==='start'&&remaining)text(countdown(),940,71,19,gold,'right',215)
+    else if(mystery&&phase==='start')key('STAND UP',781,41,159,44,standUp,gold)
     else if(phase==='start')key('CLASSIC VIEW',781,41,159,44,()=>action('classic'),muted)
     else key('READER', 781, 41, 159, 44, () => action('reader'), muted)
     rect(49, 96, 902, 2, '#437260')
     if(phase==='start'&&[4,5].includes(caseView)){
-      shiftLog({text,key,green,ice,muted,gold,speak,close:()=>caseView=0},state.progress,caseView===5,v=>caseView=v)
+      shiftLog({text,key,green,ice,muted,gold,speak,close:()=>caseView=0},caseView===5,v=>caseView=v)
     }else if(phase==='start'&&caseView){
-      caseScreen({text,key,rect,green,ice,muted,gold,red,speak,close:()=>caseView=0},caseView,v=>caseView=v)
+      caseScreen({text,key,green,ice,muted,gold,red,speak,takeCall,close:()=>setScene(0)},caseView,setScene)
     }else if (phase === 'start') {
       if(firstShift||details)briefing()
       else skyline()
       if(mystery&&!details&&!firstShift)key('QUEST LOG / INVENTORY',645,242,285,52,()=>window.dispatchEvent(new Event('case-notes')),green)
       if(mystery&&!details&&!firstShift)key('BACK TO DESK',645,304,285,52,()=>changeShift(false),muted)
-      if(mystery&&!details&&!firstShift&&relay.ending)key(relay.closed?'CASE 06 / CLOSED':'THE LAST CALL',645,117,285,52,()=>{caseView=relay.closed?8:6},gold)
-      if(mystery&&!details&&!firstShift)key(relay.ending?'FINAL TAPE':relay.tape?'SHIFT LOG / TAPE':'SHIFT LOG / '+Math.min(30,state.progress)+' OF 30',645,181,285,52,()=>{caseView=4},ice)
+      if(mystery&&!details&&!firstShift&&relay.ending)key(relay.closed?'CASE 06 / CLOSED':'THE LAST CALL',645,117,285,52,()=>{setScene(relay.closed?8:12);sound('ring')},gold)
+      if(mystery&&!details&&!firstShift)key('SHIFT LOG / '+relay.shifts+' OF 3',645,181,285,52,()=>{caseView=4},ice)
       if(mystery&&!relay.ending&&!details&&!firstShift){
         key(relay.complete?'CASE 06 / VERIFIED':'CASE 06 / 03:12',645,119,285,52,()=>{caseView=relay.complete?3:1},gold)
       }
@@ -320,7 +356,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
           if(state.progress >= at) key(label,x,513,217,61,()=>id==='shift'?changeShift(true):action(id),color)
           else text(label+' / '+at,x+108,551,19,muted,'center',209)
         })
-        text(state.dealError||(mystery?'CASE 06   /   RETURN TO THE DESK ANYTIME':'Office mystery optional. Classic View skips 3D on this device.'),500,605,16,state.dealError?gold:muted,'center')
+        text(state.dealError||(mystery?nextLead(state.progress):'Office mystery optional. Classic View skips 3D on this device.'),500,605,16,state.dealError?gold:muted,'center')
       }
     } else if (phase === 'daily_complete') {
       text('DAILY   /   '+new Date().toISOString().slice(0,10),53,161,24,gold)
@@ -467,6 +503,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         green,
         'center',
       )
+    if(showNotice())text(brandNotice,500,625,18,ice,'center',856)
     tube.refresh()
   }
   let welcomed=false
@@ -481,12 +518,14 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
     const id = data.mode + data.phase + data.index
     if(data.phase!=='summary')restored=false
-    if(mystery&&data.phase==='summary'){
-      if(data.mode==='research'){
-        researchReturn=true;relay.mark(8)
-        if(relay.complete&&!relay.ending)relay.mark(16)
+    if(mystery&&data.phase==='summary'&&previous!==id&&data.total===10&&data.index===9){
+      const study=data.mode==='research'
+      if(study||(['daily','freeplay'].includes(data.mode)&&data.results?.length===10)){
+        const wasOpen=relay.ending
+        relay.finishShift()
+        researchReturn=study
+        restored=!wasOpen&&relay.ending
       }
-      if(relay.complete&&['daily','freeplay'].includes(data.mode)&&data.total>0&&data.results?.length===data.total&&!relay.ending){restored=true;relay.mark(16)}
     }
     if (['roguelike','h2h','research'].includes(data.mode)) {
       clearTimeout(nudge)
@@ -545,6 +584,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         }else{
           node.style.color=item.color
           if(item.size>=30)node.style.fontSize='20px'
+          if(item.y===71&&remaining&&item.label===countdown())node.dataset.countdown=''
           if(item.y===71)node.classList.add('identity')
         }
         return node
@@ -555,6 +595,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       ? document.activeElement.textContent
       : null
     semantic.replaceChildren(
+      ...(showNotice()?[brandNotice]:[]),
       ...controls.map((k) => {
         const button = document.createElement('button')
         button.textContent = k.name
@@ -634,7 +675,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   })
   function standUp(){
     if(!mystery||state?.phase!=='start')return
-    caseView=0
+    setScene(0)
     wide=true
     pocket.hidden=true
     scene.beginShift()

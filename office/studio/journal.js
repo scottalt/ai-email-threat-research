@@ -8,9 +8,9 @@ function goals(){
   [relay.paper,'Recover the printout','Search the floor by the desk or check the wastebasket.','Look down beside the chair. M missed the bin. For once, I am glad she did.'],
   [relay.card,'Find the directory card','Search the coat by the door.','Turn away from the monitor. Look for the coat beside the rack. Try the pocket.'],
   [relay.complete,'Verify the message','Open Case 06 at the terminal or use the desk phone.','Compare the reply address with the card. Which one did M have before that email arrived?'],
-  [relay.ending,'Finish a mail round','Complete a round of Freeplay, Daily or Research and return to the terminal.','Reach the debrief. A perfect score is optional. I need the queue cleared, not a miracle.'],
+  [relay.ending,'Night shifts '+relay.shifts+'/3',relay.lead,'Finish three ten-email shifts. Check Shift Log after each. Your score does not matter.'],
   [relay.closed,'Find M','Open The Last Call on the terminal.','Voices can be copied. Use the number on the card you found.'],
-  [false,'Case closed','M is safe. Revisit the ending at the terminal.','Three stirs. Two sugars. I missed that sound.']
+  [false,'Case closed','M is safe. The door held. A new voice is on the tape.','When the next shift calls, let it ring.']
  ]
 }
 export function goal(){return goals().find(row=>!row[0])[1]}
@@ -57,8 +57,8 @@ export function journal({speak,silence,endRadio,radioPanel,reduce,rustle}){
  const items=()=>[
   ['paper','03:12 printout',relay.paper,'The sender and reply addresses are different. The message demands a shift code.'],
   ['card','Directory card',relay.card,'Operations / Ext. 06. Shift codes stay on site.'],
-  ['tape','Recovered tape',relay.tape,'Six. I dialled six. Operations told me someone had copied my voice.'],
-  ['final','Final tape',relay.ending,'I cut the relay myself. They had my voice. I never asked for that code.']
+  ['tape','Recovered tape',relay.tape,'Three taps. If you hear a fourth, hang up. It learns your voice.'],
+  ['final','Radio intercept',relay.shifts>=2,relay.clip]
  ]
  const next=()=>goals().find(row=>!row[0])
  function update(){
@@ -66,9 +66,9 @@ export function journal({speak,silence,endRadio,radioPanel,reduce,rustle}){
   box.querySelector('[data-tab=items]').textContent='Inventory ('+items().filter(i=>i[2]).length+')'
  }
  function recap(){
-  if(relay.closed)return 'M cut the relay to protect the shift code. We reached her on the roof. She is safe.'
+  if(relay.closed)return 'M made it to Security. The copy in the radio was asking for the door code. Now it sounds like you.'
   if(relay.ending)return 'The mail queue is clear. One last voice message turned up. It sounds like M.'
-  if(relay.complete)return 'Operations confirmed the forgery. Whoever sent it wanted the shift code. M never sent it.'
+  if(relay.complete)return relay.lead
   if(relay.both)return 'We have the message and an independent directory. Enough to check the request.'
   if(relay.paper)return 'Someone wanted a shift code in a hurry. M kept this printout. Why?'
   if(relay.card)return 'Her coat is still here. So is the card she carried on every shift.'
@@ -87,7 +87,7 @@ export function journal({speak,silence,endRadio,radioPanel,reduce,rustle}){
   }else{
    const list=items(),item=list.find(i=>i[0]===selected&&i[2])||list.find(i=>i[2])
    pages.innerHTML='<h2>'+(item?item[1]:'Evidence pocket')+'</h2>'
-   memo.innerHTML='<div class="evidence">'+list.map(([id,label,found])=>'<button data-item="'+id+'" aria-pressed="'+(item?.[0]===id)+'" '+(found?'':'disabled')+'>'+(found?label:'&#8212; '+(id==='tape'?'Optional tape':id==='final'?'Mail queue':label))+'</button>').join('')+'</div>'
+   memo.innerHTML='<div class="evidence">'+list.map(([id,label,found])=>'<button data-item="'+id+'" aria-pressed="'+(item?.[0]===id)+'" '+(found?'':'disabled')+'>'+(found?label:'&#8212; '+(id==='tape'?'First tape':id==='final'?'Mail queue':label))+'</button>').join('')+'</div>'
    if(!item){pages.insertAdjacentHTML('beforeend','<p>Examine a clue in the office to keep a copy here.</p>');return}
    selected=item[0]
    memo.insertAdjacentHTML('beforeend','<button data-q="item">Ask SIGINT about this</button>')
@@ -126,7 +126,7 @@ export function journal({speak,silence,endRadio,radioPanel,reduce,rustle}){
     paper:'That second address is where a reply goes. M kept the printout for a reason.',
     card:'She kept this card before the message arrived. I trust the number printed here.',
     tape:'That voice fooled me too. I have heard her on this frequency for years.',
-    final:relay.closed?'She shut down the relay herself. She saved us.':'I know that voice. But I would still call the number on the card.'
+    final:relay.closed?'There is another copy. I heard it outside.':'I know that voice. But I would still call the number on the card.'
    }
    const reply=d.q==='item'?comment[selected]:d.q==='goal'?next()[2]:d.q==='hint'?next()[3]:d.q==='recap'?recap():items().find(i=>i[0]===selected)[3]
    receive(reply,d.q==='goal'?'plain':'quiet')

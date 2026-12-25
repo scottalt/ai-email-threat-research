@@ -53,7 +53,8 @@ Use the isolated preview setup above and set NEXT_PUBLIC_SUPABASE_URL=https://fi
 - --duel runs two independent browsers with realtime unavailable. Verify both can accept and that a player who finishes second sees the correct reason.
 - --deadlock covers five floors, 25 decisions, an unavailable shop, a dropped last transition and one finalization.
 - --fresh starts with no mystery flags in the local fixture. It uses walking, camera and interaction controls to collect both clues before the verification, Freeplay and final call.
-- --case starts after collecting the two physical clues and checks verification, a complete Freeplay round, the false lead, final call and closed case save.
+- --case starts after collecting the two physical clues and checks verification, three Freeplay rounds, both signal puzzles, the timed call and closed case save.
+- --story-study repeats the story through three ten-email Research sessions with local fixtures and the untimed ending. Never run this fixture suite against hosted services.
 - --soak records cold preload, renderer document count and JS heap and DOM samples over ten returns. It does not measure GPU memory.
 
 Run node --test scripts/room-build.test.mjs scripts/office-release.test.mjs for the build, activation, entry and API checks.

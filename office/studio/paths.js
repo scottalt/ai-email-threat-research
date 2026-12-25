@@ -14,7 +14,7 @@ export function choosePath(ready){
  const options=box.querySelector('#case-options')
  Promise.resolve(ready).then(()=>{
   if(!box.open)return
-  options.innerHTML=` <button data-route="story"><small>02 &nbsp; / &nbsp; CASE 06</small><b>${relay.closed?'Revisit the Mystery':relay.started?'Continue Mystery':'Play the Mystery'}</b>${relay.started?'Current objective &middot; '+goal():'Explore the office, investigate a forged email and finish a round to find M.'}</button>
+  options.innerHTML=` <button data-route="story"><small>02 &nbsp; / &nbsp; CASE 06</small><b>${relay.closed?'Revisit the Mystery':relay.started?'Continue Mystery':'Play the Mystery'}</b>${relay.started?'Current objective &middot; '+goal():'Three shifts of ten emails. Trace a forged message before someone reaches your door.'}</button>
  ${relay.started?'<button class="secondary" data-reset>New Mystery</button>':''}
  ${relay.legacy?'<button class="secondary" data-import>Import previous save from this browser</button>':''}
  <footer>${relay.synced?'Mystery saves to your account.':'Cloud unavailable. Progress saves on this device when possible.'}</footer>`

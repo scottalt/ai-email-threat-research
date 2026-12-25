@@ -239,7 +239,7 @@ function guideRadio(seated=false){
  say('I’m SIGINT. The voice in the radio. You’re early. Or she’s late.')
  guideTimer=setTimeout(()=>{
   if(guide===radioGuide&&!document.hidden&&!document.body.dataset.paused)
-   say('M took the night shift. Her coat’s here. She isn’t. Try her computer.')
+   say('M never signed out. Her badge just opened the lobby. Her coat is still here. Look in the pocket.')
  },6100)
 }
 document.body.addEventListener('look-around',e=>{
