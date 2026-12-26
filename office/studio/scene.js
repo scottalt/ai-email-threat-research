@@ -70,11 +70,24 @@ export function createScene(canvas,screen,root=document.body){
  function paintRoom(){
   if(switching)return
   const lens=tools?.camera(camera)??camera
+  const held=stormShadow&&!renderer.shadowMap.needsUpdate?holdShadows():[]
+  stormShadow=false
   if(qualityMode==='Cinema'){fx??=cinema(renderer);fx.draw(scene,lens)}
   else renderer.render(scene,lens)
+  for(const light of held)light.shadow.autoUpdate=true
   reflectRoom(lens)
   if(pendingFrame)gpu.deleteSync(pendingFrame)
   pendingFrame=gpu.fenceSync(gpu.SYNC_GPU_COMMANDS_COMPLETE,0)
+ }
+ // A strike only moves the storm light. Keep the lamp and ceiling maps, which
+ // refresh through their own requests, instead of redrawing every caster.
+ let stormShadow=false
+ function holdShadows(){
+  const held=[]
+  scene.traverseVisible(o=>{if(o.isLight&&o.castShadow&&o!==lightning&&o.shadow.autoUpdate)held.push(o)})
+  for(const light of held)light.shadow.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
+  return held
  }
  const scene=new T.Scene(), camera=new T.PerspectiveCamera(34,1,.1,120)
  scene.background=new T.Color(0x08141a)
@@ -516,7 +529,7 @@ export function createScene(canvas,screen,root=document.body){
   }
   if(light>.04&&lightning.intensity<.16){
    lightning.position.x=2+(strike.x-895)*.022
-   renderer.shadowMap.needsUpdate=true
+   stormShadow=true
   }
   // Reuse the initialized shadow map while the storm light is dark.
   // A new strike requests its own shadow pass above.
@@ -524,7 +537,7 @@ export function createScene(canvas,screen,root=document.body){
   lightning.intensity=light*3.8
   if(light>.10&&qualityMode!=='Eco'){
    lightning.position.x=2+(strike.x-895)*.022+.22*Math.sin(time*11)
-   renderer.shadowMap.needsUpdate=true
+   stormShadow=true
   }
   const local=new Date()
   strike.day=Math.max(0,Math.cos((local.getHours()+local.getMinutes()/60-13)*Math.PI/13))
@@ -699,7 +712,13 @@ export function createScene(canvas,screen,root=document.body){
   if(!tools)return
   while(!disposed&&!gpu.isContextLost()){
    const room=tools.buildBatch()
-   if(room)return room
+   if(room){
+    // The seated views hide more than a thousand office meshes. Skip their
+    // matrices until the room is shown, when the next render updates them all.
+    const update=room.updateMatrixWorld
+    room.updateMatrixWorld=function(force){if(this.visible)update.call(this,force)}
+    return room
+   }
    await yieldTask()
   }
  }

@@ -1,3 +1,4 @@
+import {preloadTextures} from './texture-sources.js'
 import {relay,loadCase} from './relay.js'
 import {journal} from './journal.js'
 import {choosePath} from './paths.js'
@@ -646,6 +647,7 @@ try{
  progress('Loading the workstation',15)
  const writing=document.fonts.load('600 24px Field').catch(()=>{})
  const workstation=import('./scene.js')
+ preloadTextures()
  await paint()
  try{prepareRain()}catch{}
  progress('Preparing the desk',24)

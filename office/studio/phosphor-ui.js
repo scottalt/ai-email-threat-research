@@ -38,8 +38,14 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   const showNotice=()=>state?.mode!=='research'&&['playing','feedback','summary'].includes(state?.phase)
   const compact=()=>innerWidth/innerHeight<=1.1
   let parts=[],buttonText=false
+  // On phones the DOM pocket covers the glass and the room stops rendering.
+  // Lay out controls there without painting the hidden 2000x1300 canvas.
+  const covered=()=>compact()&&!wide&&document.body.classList.contains('flat')
+  let blind=false,stale=false,laidOut,jetReady=false
+  const wrapped=new Map()
   const action = (name, n) => window.command?.(name, n)
   function rect(x, y, w, h, color) {
+    if(blind)return
     c.fillStyle = color
     c.fillRect(x, y, w, h)
   }
@@ -54,6 +60,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     bold = false,
   ) {
     if(!buttonText&&compact()&&t)parts.push({label:String(t),color,size,y})
+    if(blind)return
     c.fillStyle = color
     c.textAlign = align
     c.font = (bold ? 'bold ' : '') + size + 'px jet,monospace'
@@ -80,6 +87,8 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     buttonText=false
   }
   function rows(str, width, size) {
+    const id=size+' '+width+' '+str
+    if(wrapped.has(id))return wrapped.get(id)
     c.font = size + 'px jet,monospace'
     const out = []
     for (const para of str.split('\n')) {
@@ -97,6 +106,11 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         line += (line ? ' ' : '') + word
       }
       out.push(line)
+    }
+    // Fallback metrics must not outlive the font load.
+    if(jetReady||=document.fonts.check('20px jet')){
+      if(wrapped.size>3)wrapped.clear()
+      wrapped.set(id,out)
     }
     return out
   }
@@ -132,6 +146,13 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     text(study?'Three ten-email shifts. Check Shift Log after each.':'Three Freeplay rounds. Open Shift Log after each.',68,386,22,gold)
   }
   function skyline() {
+    if(!blind)skylineArt()
+    text('NIGHT SHIFT     /     01', 73, 156, 21, gold)
+    text('THREAT', 68, 242, 89, ice, 'left', 580, true)
+    text('TERMINAL', 68, 326, 89, green, 'left', 565, true)
+    text(mystery?'GOAL   /   '+goal():state.progress<30?'Help researchers study phishing detection.':'MAIL DEFENSE    /    SELECT MODE',74,376,21,mystery?gold:muted)
+  }
+  function skylineArt() {
     c.save()
     c.beginPath()
     c.rect(46, 105, 908, 300)
@@ -175,10 +196,6 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     shade.addColorStop(0.53, '#061d1aef')
     shade.addColorStop(1, '#09201b00')
     rect(46, 105, 908, 300, shade)
-    text('NIGHT SHIFT     /     01', 73, 156, 21, gold)
-    text('THREAT', 68, 242, 89, ice, 'left', 580, true)
-    text('TERMINAL', 68, 326, 89, green, 'left', 565, true)
-    text(mystery?'GOAL   /   '+goal():state.progress<30?'Help researchers study phishing detection.':'MAIL DEFENSE    /    SELECT MODE',74,376,21,mystery?gold:muted)
     c.restore()
   }
   let caseView=0, restored=false
@@ -283,16 +300,19 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
   }
   window.addEventListener('relay-update',()=>{if(state?.phase==='start'){draw();sync()}})
-  function draw() {
+  function draw(force) {
     if (!state) return
+    blind=stale=force!==true&&covered()
     controls = []
     parts=[]
     const { phase, name, index, total, points, mail, result, results, streak } =
       state
-    const bg = c.createRadialGradient(400, 200, 20, 500, 300, 620)
-    bg.addColorStop(0, '#12342c')
-    bg.addColorStop(1, '#051412')
-    rect(0, 0, 1000, 650, bg)
+    if(!blind){
+      const bg = c.createRadialGradient(400, 200, 20, 500, 300, 620)
+      bg.addColorStop(0, '#12342c')
+      bg.addColorStop(1, '#051412')
+      rect(0, 0, 1000, 650, bg)
+    }
     if(['start','playing','feedback','summary'].includes(phase))key('ASK SIGINT',52,41,146,44,ask,green)
     text(
       phase === 'start' || phase === 'daily_complete'
@@ -504,7 +524,31 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         'center',
       )
     if(showNotice())text(brandNotice,500,625,18,ice,'center',856)
-    tube.refresh()
+    if(!blind)tube.refresh()
+    blind=false
+  }
+  const focusedName=()=>!compact()&&document.hasFocus()&&semantic.contains(document.activeElement)
+    ?document.activeElement.textContent:''
+  // Rebuilding the controls restores keyboard focus, which highlights that
+  // control. Highlight it in the first paint instead of painting twice.
+  function repaint(){
+    const held=focusedName(),before=hover
+    if(held)hover=held
+    draw()
+    if(held&&held!==before&&!controls.some(k=>k.name===held)){
+      hover=before
+      if(controls.some(k=>k.name===before))draw()
+    }
+    sync()
+  }
+  // Game republishes on profile refreshes. An identical frame needs no work,
+  // and rebuilding the phone controls can swallow a tap already in progress.
+  const same=(a,b)=>{
+    const keys=new Set([...Object.keys(a),...Object.keys(b)])
+    for(const k of keys){
+      if(k==='mail'&&a.mail&&b.mail?!same(a.mail,b.mail):a[k]!==b[k])return false
+    }
+    return true
   }
   let welcomed=false
   function update(data, confidence) {
@@ -517,6 +561,12 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       relay.mark(64)
     }
     const id = data.mode + data.phase + data.index
+    const live=state&&id===previous
+    if(live&&level===confidence&&same(state,data)){
+      state=data
+      crt.sync(false,level||1)
+      return
+    }
     if(data.phase!=='summary')restored=false
     if(mystery&&data.phase==='summary'&&previous!==id&&data.total===10&&data.index===9){
       const study=data.mode==='research'
@@ -552,9 +602,11 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
     state = data
     level = confidence
-    crt.sync(false, level || 1)
-    draw()
-    sync()
+    // Turning the dial renders the room at once. Paint the new confidence first
+    // so that render carries it, instead of waiting for the next room frame.
+    if(!live)crt.sync(false, level || 1)
+    repaint()
+    if(live)crt.sync(false, level || 1)
   }
   function activate(k) {
     if (!crt.on || !k || document.getElementById('paths')) return
@@ -565,10 +617,10 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     hover = ''
     // Standing hides the controls. The sit-down handler redraws them.
     if(k.run===standUp&&document.body.hasAttribute('data-walk'))return
-    draw()
-    sync()
+    repaint()
   }
   function sync() {
+    laidOut=compact()
     pocket.hidden=!state||!crt.on||!compact()||wide
     semantic.hidden=compact()
     if(compact()){
@@ -604,6 +656,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
           activate(k)
         }
         button.onfocus = () => {
+          if(hover === k.name)return
           hover = k.name
           draw()
         }
@@ -637,6 +690,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
     }
   }
   el.onpointerleave = () => {
+    if(!hover)return
     hover = ''
     draw()
   }
@@ -675,6 +729,8 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
   })
   function standUp(){
     if(!mystery||state?.phase!=='start')return
+    // The walk camera shows the glass before any later draw can reach it.
+    if(stale)draw(true)
     setScene(0)
     wide=true
     pocket.hidden=true
@@ -692,10 +748,15 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
       draw();sync()
     }
   })
+  // The texture has a fixed size. Only crossing the phone breakpoint changes
+  // it, so browser bars and keyboards must not rebuild the controls.
   window.addEventListener('resize', () => {
-    if(state){draw();sync()}
+    if(state&&compact()!==laidOut)repaint()
   })
-  document.fonts.ready.then(draw)
+  // Paint a skipped frame if another path uncovers the glass.
+  new MutationObserver(()=>{if(stale&&!covered())draw()})
+    .observe(document.body,{attributes:true,attributeFilter:['class']})
+  document.fonts.ready.then(()=>draw())
   return { draw: update, shift(story,first){
     mystery=story
     firstShift=first

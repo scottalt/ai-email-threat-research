@@ -1016,7 +1016,7 @@ export function* buildOffice({
   }
   // Capture the actual room once, one cube face per frame, away from the
   // initial camera move. Do this before binding the probe to any surface.
-  let probe, lens, face=0, nextFace=0
+  let probe, lens, face=0, nextFace=0, unlinked=null
   function sampleRoom(now){
     if(!fine||quality()==='Eco'||!renderer.capabilities.isWebGL2||face===6||now<nextFace)return
     if(!probe){
@@ -1028,6 +1028,29 @@ export function* buildOffice({
       lens.updateMatrixWorld()
     }
     const target=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+    // The linear probe target needs its own variant of every room shader.
+    // Link a few per frame in the background instead of stalling the first steps.
+    if(!unlinked){
+      const seen=new Set()
+      unlinked=[]
+      scene.traverseVisible(o=>{
+        const id=o.material&&[o.material.uuid,o.receiveShadow,o.type,!!o.instanceColor].join()
+        if(id&&!seen.has(id)){seen.add(id);unlinked.push(o)}
+      })
+    }
+    if(unlinked.length){
+      const programs=renderer.info.programs,limit=programs.length+2,until=performance.now()+4
+      renderer.setRenderTarget(probe,0)
+      try{
+        while(unlinked.length&&programs.length<limit&&performance.now()<until){
+          const next=unlinked.pop()
+          // Expose the mesh alone. Lights come from the scene argument.
+          renderer.compile({traverse:visit=>visit(next),traverseVisible(){}},lens.children[0],scene)
+        }
+      }finally{renderer.setRenderTarget(target,side,level)}
+      return
+    }
+    if(!renderer.info.programs.every(program=>program.isReady()))return
     const visible=group.visible
     group.visible=false
     try{

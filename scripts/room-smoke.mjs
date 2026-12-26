@@ -17,17 +17,21 @@ try {
  const modeScenarios = ['phoneModes','wideModes','deadlock'];
  const suites = {
    '--brand':['deskBrand'], '--soak':['deskWalk'], '--fresh':['phoneFresh'], '--story-study':['phoneStudyCase'], '--case':['phoneCase'], '--duel':[], '--deadlock':['deadlock'],
+   '--phone-hidpi':['phoneMystery'],
+   '--devices':['deskAccess','tabletAccess','phoneAccess','phoneMystery'],
    '--transition':['deskAccess','phoneMystery'], '--signin':['deskAccess','phoneAccess'],
    '--disabled':['disabled','disabledDesk','phoneDisabled'], '--modes':modeScenarios, '--entry':entryScenarios,
  };
  const suite = Object.keys(suites).find(flag=>process.argv.includes(flag));
+ const highDpi=suite==='--devices'||suite==='--phone-hidpi';
  const scenarios = suite ? suites[suite] : [...modeScenarios,...entryScenarios,'phoneCase','phoneResearch',
    'phoneRound','research','play','small','blocked','race','switch','loss'];
  for(const scenario of scenarios){
   const modes=modeScenarios.includes(scenario);
   const login=scenario.endsWith('Access')||scenario==='phoneMystery';
-  const mobile=scenario.startsWith('phone');
-  const page=await browser.newPage({hasTouch:mobile||login,isMobile:mobile,reducedMotion:mobile&&!scenario.endsWith('Access')?'reduce':'no-preference',viewport:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
+  const tablet=scenario==='tabletAccess';
+  const mobile=tablet||scenario.startsWith('phone');
+  const page=await browser.newPage({hasTouch:mobile||login,isMobile:mobile,reducedMotion:mobile&&!scenario.endsWith('Access')?'reduce':'no-preference',deviceScaleFactor:highDpi&&mobile?2:1,viewport:tablet?{width:820,height:1180}:mobile||scenario==='small'?{width:390,height:844}:scenario==='wideModes'?{width:1920,height:1360}:{width:1440,height:900},serviceWorkers:'block'});
   page.setDefaultTimeout(18000);
   const assets=[],checks=[],deals=[],errors=[];
   let mysteryRequests=0;
@@ -442,6 +446,7 @@ try {
      continue;
    }
    if(login){
+     const coldStart=Date.now();
      await page.addInitScript(()=>{
        const proto=WebGL2RenderingContext.prototype;
        const fence=proto.fenceSync;
@@ -456,6 +461,16 @@ try {
      await page.getByRole('button',{name:'Use Classic view',exact:true}).waitFor();
      await page.locator('[data-glass]').waitFor({state:'attached',timeout:60000});
      await page.locator('dialog[aria-label="Starting Threat Terminal"]').waitFor({state:'detached'});
+     if(highDpi){
+       const files=assets.filter(path=>path.startsWith('/office/'));
+       console.log(scenario,'cold sign-in ready ms',Date.now()-coldStart,'unique office requests',new Set(files).size);
+       const reflections=files.filter(path=>path.endsWith('.hdr'));
+       assert.ok(reflections.length<=1,'Reflection map downloaded twice');
+       if(reflections.length&&scenario.startsWith('phone')){
+         const bytes=await office.locator('body').evaluate((_,path)=>performance.getEntriesByName(location.origin+path)[0]?.decodedBodySize,reflections[0]);
+         assert.ok(bytes>0&&bytes<500000,'Phone must use the compact reflection map');
+       }
+     }
      assert.deepEqual(await page.locator('.crt-active').first().evaluate(el=>[
        getComputedStyle(el,'::before').display,getComputedStyle(el,'::after').display,
        getComputedStyle(el.querySelector('.scanline-sweep')).display,getComputedStyle(el).animationName
@@ -530,9 +545,18 @@ try {
        await touch('touchStart',65,250);
        await touch('touchMove',50,600);
        await touch('touchEnd');
-       await touch('touchStart',stick.x+stick.width/2,stick.y+10);
-       try{await use.filter({hasText:'Read scrap'}).waitFor();}
-       finally{await touch('touchEnd');}
+       // Walk slowly enough to stop on a small target. Sample the prompt every frame.
+       await touch('touchStart',stick.x+stick.width/2,stick.y+stick.height/2-15);
+       try{
+         await office.locator('body').evaluate(async body=>{
+           const start=performance.now();
+           const prompt=body.querySelector('#use-object');
+           while(!prompt.textContent.includes('Read scrap') || !prompt.getClientRects().length){
+             if(performance.now()-start>15000)throw Error('Did not reach scrap');
+             await new Promise(requestAnimationFrame);
+           }
+         });
+       }finally{await touch('touchEnd');}
        await use.tap();
        await office.locator('#read-detail').tap();
        const sheet=office.locator('#detail-sheet');
