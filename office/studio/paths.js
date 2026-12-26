@@ -6,7 +6,7 @@ export function choosePath(ready){
  const box=document.createElement('dialog')
  box.id='paths'
  box.setAttribute('aria-labelledby','paths-title')
- box.innerHTML=`<header>TT-86 &nbsp; / &nbsp; NIGHT DESK <span>DEV PREVIEW</span></header>
+ box.innerHTML=`<header>TT-86 &nbsp; / &nbsp; NIGHT DESK <span>3D BETA ? IN TESTING</span></header>
  <h1 id="paths-title">THREAT <strong>TERMINAL</strong></h1>
  <p>Optional mystery</p>
  <button data-route="desk"><small>01 &nbsp; / &nbsp; AT THE DESK</small><b>Back to the terminal</b>Play without exploring. Your case progress stays saved.</button>

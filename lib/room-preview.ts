@@ -28,12 +28,21 @@ function defaultOffice() {
     !new URLSearchParams(window.location.search).has('room');
 }
 
+export const betaOnly = process.env.NEXT_PUBLIC_OFFICE_BETA_ONLY === '1';
+
 export function roomRequested() {
+  if (betaOnly) {
+    if (process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1' || typeof window === 'undefined' ||
+        window.location.pathname !== '/play') return false;
+    const query = new URLSearchParams(window.location.search);
+    return !query.has('room') && query.getAll('beta').length === 1 &&
+      query.get('beta') === 'office' && officeEligible();
+  }
   return process.env.NEXT_PUBLIC_ROOM_PREVIEW === '1' &&
     typeof window !== 'undefined' && window.location.pathname === '/play' && officeEligible() &&
     (defaultOffice() || new URLSearchParams(window.location.search).get('room') === '1');
 }
 
 export function officeRequested() {
-  return roomRequested() && (defaultOffice() || new URLSearchParams(window.location.search).get('office') === '1');
+  return roomRequested() && (betaOnly || defaultOffice() || new URLSearchParams(window.location.search).get('office') === '1');
 }

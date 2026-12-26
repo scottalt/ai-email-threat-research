@@ -45,7 +45,7 @@ export function OfficeBoot({ text = 'Connecting to the workstation', amount = 4,
   return <dialog ref={dialog} className={styles.boot} aria-label="Starting Threat Terminal"
     onCancel={event => { event.preventDefault(); skip?.(); }}>
     <div>
-      <small tabIndex={-1}>TT-86 &nbsp; / &nbsp; NIGHT DESK</small>
+      <small tabIndex={-1}>TT-86 &nbsp; / &nbsp; NIGHT DESK ? 3D BETA</small>
       <strong>THREAT <span>TERMINAL</span></strong>
       <div className={styles.track}><i style={{ transform: `scaleX(${amount / 100})` }} /></div>
       <p role="status">{text}</p>
@@ -53,7 +53,7 @@ export function OfficeBoot({ text = 'Connecting to the workstation', amount = 4,
         <button type="button" onClick={skip} aria-describedby="classic-description">Use Classic view</button>
         <div id="classic-description">
           Skip the 3D office and play the phishing game in 2D.
-          Choose <b>Back to office</b> to return to the Mystery.
+          Open /play?room=0 if the office stops responding.
         </div>
       </div>}
     </div>
