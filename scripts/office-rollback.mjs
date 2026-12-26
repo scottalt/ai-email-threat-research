@@ -4,10 +4,13 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 
+const beta = process.argv.includes('--beta');
+let lookups = 0;
 let percent = 100;
 const stub = createServer((req, res) => {
   if (req.method !== 'GET' || !req.url.startsWith('/rest/v1/app_settings?') ||
       !req.url.includes('key=eq.office_percent')) return res.writeHead(404).end();
+  lookups++;
   if (percent === null) return res.writeHead(503).end();
   res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
   res.end(JSON.stringify([{value: percent}]));
@@ -17,7 +20,7 @@ await once(stub,'listening');
 const base = 'http://127.0.0.1:48329';
 const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 try {
-  async function entry(slot, expected) {
+  async function entry(slot, expected, path = beta ? '/play?beta=office' : '/play') {
     const page = await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}});
     await page.addInitScript(value => localStorage.setItem('tt.office.bucket',String(value)),slot);
     const assets = [];
@@ -37,9 +40,16 @@ try {
       });
     }
     const started = Date.now();
-    await page.goto(base+'/play',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.goto(base+path,{waitUntil:'domcontentloaded',timeout:60000});
     const root = page.locator('main[data-office-percent]');
-    await expect(root).toHaveAttribute('data-office-percent',String(percent ?? 0));
+    await expect(root).toHaveAttribute('data-office-percent',String(beta && !path.includes('?beta=office') ? 0 : percent ?? 0));
+    if(expected && beta){
+      const accept = page.getByRole('button',{name:'Try the 3D Office Beta'});
+      await expect(accept).toBeVisible({timeout:30000});
+      await expect(page.getByRole('link',{name:'Continue in Classic'})).toHaveAttribute('href','/play?room=0');
+      assert.deepEqual(assets,[]);
+      await accept.click();
+    }
     if(expected){
       await page.frameLocator('iframe[data-office-room]').locator('#screen[data-access-ready]').waitFor({state:'attached',timeout:60000});
       console.log(slot===4?'3 Mbps login ms':'Login ready ms',Date.now()-started);
@@ -48,10 +58,17 @@ try {
       assert(assets.some(path=>path.includes('dirty_carpet')||path.includes('brown_leather')));
     }else{
       await page.locator('main button').first().waitFor({state:'attached'});
+      await expect(page.getByText("Try the 3D Office Beta")).toHaveCount(0);
       assert.deepEqual(assets,[]);
     }
     console.log('PASS',percent,slot,expected?'office':'classic');
     return page;
+  }
+  if(beta){
+    for(const path of ['/play','/play?room=1&office=1','/play?room=0&beta=office']){
+      await (await entry(0,false,path)).close();
+    }
+    assert.equal(lookups,0);
   }
   const active=await entry(42,true);
   percent=5;

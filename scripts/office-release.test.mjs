@@ -103,3 +103,23 @@ test('lost final floor response is replayable only before finalization',async()=
   assert.equal((await retry()).status,409);
   assert.equal(records.size,1);
 });
+
+test('production only recognizes a dedicated beta invitation within rollout', () => {
+  const env = { NEXT_PUBLIC_ROOM_PREVIEW:'1', NEXT_PUBLIC_OFFICE_DEFAULT:'1', NEXT_PUBLIC_OFFICE_BETA_ONLY:'1' };
+  const location = { pathname:'/play', search:'' };
+  let page = {getAttribute: () => '100'};
+  const api = {};
+  vm.runInNewContext(source, { exports:api, process:{env}, window:{location}, URLSearchParams,
+    document:{querySelector:()=>page} });
+  for(const search of ['', '?room=1&office=1', '?room=0&beta=office', '?beta=office&beta=office']){
+    location.search = search;
+    assert.equal(api.roomRequested(), false);
+  }
+  location.search = '?beta=office';
+  assert.equal(api.officeRequested(), true);
+  env.NEXT_PUBLIC_ROOM_PREVIEW = '0';
+  assert.equal(api.officeRequested(), false);
+  env.NEXT_PUBLIC_ROOM_PREVIEW = '1';
+  page = {getAttribute: () => '0'};
+  assert.equal(api.officeRequested(), false);
+});

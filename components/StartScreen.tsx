@@ -3,7 +3,7 @@
 import { RadioLine } from './RadioLine';
 
 import { OfficeAccess } from './OfficeAccess';
-import { officeEligible, officeRequested, roomRequested } from '@/lib/room-preview';
+import { betaOnly, officeEligible, officeRequested, roomRequested } from '@/lib/room-preview';
 import { CrtDisplay } from './RoomPilot';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import type { GameMode, PlayerBackground } from '@/lib/types';
@@ -64,7 +64,7 @@ const BOOT_LINES: { text: string; bright: boolean }[] = [
 export function StartScreen({ onStart, musicEnabled, onToggleMusic: toggleMusic }: Props) {
   const crt = useContext(CrtDisplay);
   const [offerOffice] = useState(() => {
-    if (process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1' || !officeEligible() || roomRequested()) return false;
+    if (betaOnly || process.env.NEXT_PUBLIC_ROOM_PREVIEW !== '1' || !officeEligible() || roomRequested()) return false;
     try { return sessionStorage.getItem('tt.office.visited') === '1'; } catch { return false; }
   });
   // bootSeen is per-tab, not per-player — use raw sessionStorage (no player scoping needed)

@@ -339,7 +339,7 @@ export function bootOffice({ scene, el, crt, speak, silence, clickFx, reduced, f
         key('BACK TO DESK',619,519,328,55,()=>changeShift(false),muted)
         key('QUEST LOG',52,519,235,55,()=>window.dispatchEvent(new Event('case-notes')))
         key('REPLAY SIGINT',298,519,308,55,()=>speak('M never signed out. Read the mail, set your confidence, then make your call.'))
-        text(state.dealError||'DEV PREVIEW   /   GAME PROGRESS IS SAVED',500,605,16,state.dealError?gold:muted,'center')
+        text(state.dealError||'3D BETA ? IN TESTING   /   GAME PROGRESS IS SAVED',500,605,16,state.dealError?gold:muted,'center')
       } else {
         const capped = state.progress >= 30
         key(capped ? 'START FREEPLAY   >' : 'RESEARCH MODE   >', 52, 421, 595, 77,

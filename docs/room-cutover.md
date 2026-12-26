@@ -101,7 +101,9 @@ Verify a recent restorable backup and a successful restore in an isolated enviro
 
 1. With neither production switch set, master builds Classic only. Verify all three Classic smoke cases. Production access, deployment and later expansion each require explicit authorization.
 2. For an approved pilot, stage office_percent as the JSON number 0 first. Only a production master build with both OFFICE_PRODUCTION_BUILD=1 and OFFICE_REMOTE_ROLLOUT=1 bundles the office. Keep the remote control enabled at runtime. The separate build switch prevents a preview setting alone from enabling production.
-3. Rehearse in isolation by following the loopback steps above with VERCEL_ENV=production, VERCEL_GIT_COMMIT_REF=master and both switches enabled. Verify 0, both sides of 5%, settings failure and rollback while the desk is open.
+3. Rehearse in isolation by following the loopback steps above with VERCEL_ENV=production, VERCEL_GIT_COMMIT_REF=master and both switches enabled. Run `node scripts/office-rollback.mjs --beta`. Verify 0, both sides of 5%, settings failure and rollback while the desk is open.
 4. Confirm physical mobile sign-in, restored saves, live two-player outcomes, earned rewards and leaderboard placement before increasing exposure. Compare existing aggregate research completion and error rates against equivalent periods. Roll back to 0 on a regression. If the application itself fails, restore the previous deployment and recheck sign-in and Classic.
 
-The cohort controls the default interface. It does not restrict access to static assets. A user can return directly to Classic with /play?room=0.
+Production always opens Classic at /play. Keep research invitations on that route. Only the separate /play?beta=office link checks the rollout setting. Eligible visitors see the testing warning and must choose the beta on each fresh visit. The link is shareable and provides no access control. Never put participant identifiers in it.
+
+For immediate recovery open /play?room=0. Setting office_percent to 0 closes new beta entry without interrupting active sessions. To omit the assets, rebuild with both production switches unset. Review shared changes and database compatibility independently before merging into master.

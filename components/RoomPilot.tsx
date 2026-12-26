@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { NAV_LINKS } from './NavBar';
 import { getCtx, isSfxEnabled } from '@/lib/sounds';
 import { ambience, switchSound } from '@/lib/room-ambience';
-import { officeRequested, roomRequested } from '@/lib/room-preview';
+import { betaOnly, officeRequested, roomRequested } from '@/lib/room-preview';
 import styles from './RoomPilot.module.css';
 
 type Receiver = { power: (on: boolean, level?: number) => void; wide: () => void; setRoom: (lit: boolean, voice: boolean) => void; focus: () => void; pulse: (beat: number) => void };
@@ -178,7 +178,7 @@ export function RoomPilot({ children, access }: {
         if (cancelled.current) return;
         try { sessionStorage.setItem('tt.office.visited', '1'); } catch {}
         try {
-          if (localStorage.getItem('tt.office.classic') === '1') return classic();
+          if (!betaOnly && localStorage.getItem('tt.office.classic') === '1') return classic();
         } catch {}
         setNative(true);
         enter();
@@ -343,7 +343,7 @@ export function RoomPilot({ children, access }: {
         <div className={styles.glass} />
         <div className={styles.badge}><i /> TT-86 <span /> <b /></div>
       </div>}
-      {!access && !native && status === 'off' && inClassic && (atMenu || officeRequested()) &&
+      {!access && !native && status === 'off' && inClassic && (atMenu || (!betaOnly && officeRequested())) &&
         <button type="button" className={styles.returnKey} onClick={() => {
           if (officeRequested()) backToOffice();
           else { setInClassic(false); cancelled.current = false; retry(n => n + 1); }
